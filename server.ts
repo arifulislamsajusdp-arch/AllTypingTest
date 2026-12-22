@@ -128,6 +128,64 @@ function extractJsonText(raw: string | undefined): string {
   return trimmed;
 }
 
+function isRetryableError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message.toLowerCase() : '';
+  return (
+    msg.includes('timed out') ||
+    msg.includes('timeout') ||
+    msg.includes('503') ||
+    msg.includes('504') ||
+    msg.includes('unavailable') ||
+    msg.includes('econnreset')
+  );
+}
+
+async function runJsonInteraction(params: {
+  input: string;
+  system_instruction: string;
+  schema: Record<string, unknown>;
+  timeoutMs: number;
+  timeoutMessage: string;
+}): Promise<Record<string, unknown>> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const interaction = await Promise.race([
+        ai.interactions.create({
+          model: 'gemini-helium',
+          input: params.input,
+          system_instruction: params.system_instruction,
+          generation_config: {
+            thinking_level: 'minimal',
+          },
+          store: false,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: params.schema,
+          },
+        }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error(params.timeoutMessage)), params.timeoutMs),
+        ),
+      ]);
+
+      const raw = extractJsonText(interaction.output_text);
+      if (!raw) {
+        throw new Error('Model returned an empty response.');
+      }
+      return JSON.parse(raw) as Record<string, unknown>;
+    } catch (err) {
+      lastErr = err;
+      if (attempt === 0 && isRetryableError(err)) {
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error(params.timeoutMessage);
+}
+
 app.post('/api/passages/generate', async (req, res) => {
   try {
     const modeRaw = req.body?.mode;
@@ -199,45 +257,32 @@ app.post('/api/passages/generate', async (req, res) => {
       'Return pure JSON matching the schema. The "text" field must be a single continuous paragraph with single spaces between words and no markdown or line breaks.',
     ].join('\n');
 
-    const interaction = await Promise.race([
-      ai.interactions.create({
-        model: 'gemini-helium',
-        input: prompt,
-        system_instruction:
-          'You are a precision typing-test passage author for English and Bangla (Bijoy 52 and Unicode). Strictly obey difficulty rules, script purity, punctuation requirements, and word count targets. Output valid JSON only.',
-        generation_config: {
-          thinking_level: 'minimal',
-        },
-        store: false,
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: {
-            type: 'object',
-            properties: {
-              title: {
-                type: 'string',
-                description: 'Short 2 to 5 word title in the same language as the passage.',
-              },
-              text: {
-                type: 'string',
-                description: 'Single continuous paragraph meeting the exact word count and difficulty constraints.',
-              },
-              topicTag: {
-                type: 'string',
-                description: 'Brief topic label matching the prompt.',
-              },
-            },
-            required: ['title', 'text', 'topicTag'],
+    const parsed = await runJsonInteraction({
+      input: prompt,
+      system_instruction:
+        'You are a precision typing-test passage author for English and Bangla (Bijoy 52 and Unicode). Strictly obey difficulty rules, script purity, punctuation requirements, and word count targets. Output valid JSON only.',
+      schema: {
+        type: 'object',
+        properties: {
+          title: {
+            type: 'string',
+            description: 'Short 2 to 5 word title in the same language as the passage.',
+          },
+          text: {
+            type: 'string',
+            description: 'Single continuous paragraph meeting the exact word count and difficulty constraints.',
+          },
+          topicTag: {
+            type: 'string',
+            description: 'Brief topic label matching the prompt.',
           },
         },
-      }),
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Passage generation timed out. Please retry.')), 20000),
-      ),
-    ]);
+        required: ['title', 'text', 'topicTag'],
+      },
+      timeoutMs: 30000,
+      timeoutMessage: 'Passage generation timed out. Please retry.',
+    });
 
-    const parsed = JSON.parse(extractJsonText(interaction.output_text));
     const cleanText = sanitizeText(String(parsed.text || ''));
     if (!cleanText || cleanText.length < 30) {
       throw new Error('Generated passage was unexpectedly empty.');
@@ -278,64 +323,51 @@ app.post('/api/tips/refresh', async (req, res) => {
 
     const nonce = crypto.randomBytes(4).toString('hex');
     const modeLabel = mode === 'bijoy52'
-      ? 'Bijoy 52 Bangla touch typing (including kar signs, g-hasanta conjuncts, and Shift layers)'
+      ? 'Bijoy 52 Bangla touch typing (kar signs, g-hasanta conjuncts, Shift layer)'
       : mode === 'unicode'
-        ? 'Bangla Unicode touch typing (phonetic/IME flow, conjuncts, and rhythm)'
-        : 'English touch typing (home row, Shift pinky timing, top-row numbers, and punctuation)';
+        ? 'Bangla Unicode touch typing (phonetic/IME rhythm, conjuncts)'
+        : 'English touch typing (home row, Shift timing, numbers, punctuation)';
 
     const langDirective = uiLang === 'bn'
-      ? 'Write ALL tip titles, categories, advice, and targetMetric labels in clear, natural Bangla (বাংলা). Keep drillText matching the selected typing mode script (Bangla for bijoy52/unicode, English for english).'
-      : 'Write ALL tip titles, categories, advice, and targetMetric labels in clear, practical English. Keep drillText matching the selected typing mode script (Bangla for bijoy52/unicode, English for english).';
+      ? 'Write title, category, advice, and targetMetric in concise Bangla (বাংলা). Keep drillText in the selected typing mode script.'
+      : 'Write title, category, advice, and targetMetric in concise English. Keep drillText in the selected typing mode script.';
 
     const prompt = [
-      `Create 4 fresh, practical typing-speed improvement tips specifically for: ${modeLabel}.`,
-      `User current snapshot: Average WPM = ${avgWpm || 'not yet measured'}, Average Accuracy = ${avgAccuracy || 'not yet measured'}%, Weak/mistyped keys = ${weakKeys.join(', ') || 'none recorded yet'}.`,
-      `Uniqueness seed: ${nonce}. Do NOT repeat these previous titles: ${recentTipTitles.join(' | ') || 'none'}.`,
+      `Create 4 fresh typing-speed tips for: ${modeLabel}.`,
+      `Stats: Avg WPM=${avgWpm || 'new'}, Accuracy=${avgAccuracy || 'new'}%, Weak keys=${weakKeys.join(', ') || 'none'}.`,
+      `Seed: ${nonce}. Avoid titles: ${recentTipTitles.slice(0, 6).join(' | ') || 'none'}.`,
       langDirective,
-      'Each tip must include a short concrete practice drillText (4 to 8 words) that the user can immediately click to practice right inside the studio.',
+      'Keep each advice strictly 1 to 2 short sentences and each drillText 4 to 6 words.',
     ].join('\n');
 
-    const interaction = await Promise.race([
-      ai.interactions.create({
-        model: 'gemini-helium',
-        input: prompt,
-        system_instruction:
-          'You are an expert touch-typing coach specializing in English, Bijoy 52, and Bangla Unicode ergonomics, accuracy drills, and WPM progression. Provide concise, specific, actionable advice with zero fluff.',
-        generation_config: {
-          thinking_level: 'minimal',
-        },
-        store: false,
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: {
-            type: 'object',
-            properties: {
-              tips: {
-                type: 'array',
-                items: {
-                  type: 'object',
-                  properties: {
-                    title: { type: 'string', description: 'Concise actionable tip heading.' },
-                    category: { type: 'string', description: 'Short area label like Rhythm, Accuracy, Posture, Conjuncts, Numbers.' },
-                    advice: { type: 'string', description: '2 concise practical sentences explaining the technique and why it boosts speed.' },
-                    drillText: { type: 'string', description: 'Short 4-8 word practice line matching the selected typing mode.' },
-                    targetMetric: { type: 'string', description: 'Short expected focus metric like +5 WPM or 98% Accuracy.' },
-                  },
-                  required: ['title', 'category', 'advice', 'drillText', 'targetMetric'],
-                },
+    const parsed = await runJsonInteraction({
+      input: prompt,
+      system_instruction:
+        'You are a concise touch-typing coach for English, Bijoy 52, and Bangla Unicode. Return valid JSON only.',
+      schema: {
+        type: 'object',
+        properties: {
+          tips: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                title: { type: 'string' },
+                category: { type: 'string' },
+                advice: { type: 'string' },
+                drillText: { type: 'string' },
+                targetMetric: { type: 'string' },
               },
+              required: ['title', 'category', 'advice', 'drillText', 'targetMetric'],
             },
-            required: ['tips'],
           },
         },
-      }),
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Tip generation timed out. Please retry.')), 20000),
-      ),
-    ]);
+        required: ['tips'],
+      },
+      timeoutMs: 30000,
+      timeoutMessage: 'Tip generation timed out. Please retry.',
+    });
 
-    const parsed = JSON.parse(extractJsonText(interaction.output_text));
     const tips = Array.isArray(parsed.tips) ? parsed.tips.slice(0, 4).map((t: Record<string, unknown>, idx: number) => ({
       id: `${nonce}-${idx}`,
       title: String(t.title || '').slice(0, 120),
@@ -355,6 +387,23 @@ app.post('/api/tips/refresh', async (req, res) => {
     const message = err instanceof Error ? err.message : 'Failed to refresh speed tips.';
     res.status(502).json({ error: message });
   }
+});
+
+// Always return JSON for unmatched /api routes and API parsing errors
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'API route not found.' });
+});
+
+app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (req.path.startsWith('/api')) {
+    const status = typeof (err as { status?: unknown })?.status === 'number'
+      ? (err as { status: number }).status
+      : 400;
+    const message = err instanceof Error ? err.message : 'Invalid API request.';
+    res.status(status).json({ error: message });
+    return;
+  }
+  next(err);
 });
 
 async function startServer() {

@@ -7,11 +7,225 @@ import {
   type BijoyState,
 } from '../lib/bijoyMapper.ts';
 import { transliteratePhoneticWord } from '../lib/phoneticMapper.ts';
+import { postJson } from '../lib/api.ts';
 import { copy, MODE_LABELS, toBnDigits } from '../lib/i18n.ts';
 import { splitGraphemes } from '../lib/scoring.ts';
 import type { SessionRecord, TipItem, TypingMode, UiLang } from '../types.ts';
 
 const MODES: TypingMode[] = ['english', 'bijoy52', 'unicode'];
+
+const STARTER_TIPS: Record<TypingMode, Record<UiLang, TipItem[]>> = {
+  english: {
+    bn: [
+      {
+        id: 'starter-en-bn-1',
+        title: 'হোম রো-তে আঙুল ফিরিয়ে আনুন',
+        category: 'ভঙ্গিমা',
+        advice: 'প্রতিটি কী চাপার পর আঙুলগুলো ASDF ও JKL; সারিতে ফিরিয়ে আনুন। এতে কিবোর্ডের দিকে না তাকিয়েই পরের অক্ষরে যাওয়া সহজ হয়।',
+        drillText: 'asdf jkl; sad dad fall ask',
+        targetMetric: '৯৮% সঠিকতা',
+      },
+      {
+        id: 'starter-en-bn-2',
+        title: 'গতির আগে ছন্দ ও নির্ভুলতা',
+        category: 'ছন্দ',
+        advice: 'হঠাৎ খুব দ্রুত না লিখে সমান তালে টাইপ করুন। কম ভুল হলে ব্যাকস্পেস কম চাপতে হয় এবং নিট WPM দ্রুত বাড়ে।',
+        drillText: 'steady hands build lasting speed today',
+        targetMetric: '+৫ WPM',
+      },
+      {
+        id: 'starter-en-bn-3',
+        title: 'বিপরীত হাতের Shift ব্যবহার করুন',
+        category: 'Shift',
+        advice: 'বড় হাতের অক্ষর বাম হাতের হলে ডান হাতের কনিষ্ঠ আঙুলে Shift ধরুন। এতে হাতের চাপ কমে এবং ছন্দ ভাঙে না।',
+        drillText: 'Dhaka London Tokyo Paris New York',
+        targetMetric: 'সমান গতি',
+      },
+      {
+        id: 'starter-en-bn-4',
+        title: 'সংখ্যা ও চিহ্নের আলাদা অনুশীলন',
+        category: 'সংখ্যা',
+        advice: 'উপরের সারির সংখ্যা ও বিরামচিহ্ন প্রতিদিন ২ মিনিট অনুশীলন করুন। কঠিন টেস্টে এতে সবচেয়ে বেশি সময় বাঁচে।',
+        drillText: 'Order #42: 98.5% ready at 10:30!',
+        targetMetric: '৯৫% সঠিকতা',
+      },
+    ],
+    en: [
+      {
+        id: 'starter-en-en-1',
+        title: 'Anchor Back to the Home Row',
+        category: 'Posture',
+        advice: 'Return your fingertips lightly to ASDF and JKL; after every reach. Consistent anchoring eliminates blind searching and boosts flow.',
+        drillText: 'asdf jkl; sad dad fall ask',
+        targetMetric: '98% Accuracy',
+      },
+      {
+        id: 'starter-en-en-2',
+        title: 'Prioritize Even Rhythm Over Bursts',
+        category: 'Rhythm',
+        advice: 'Avoid sprinting easy words and stalling on hard ones. A steady pace reduces backspaces and raises net WPM immediately.',
+        drillText: 'steady hands build lasting speed today',
+        targetMetric: '+5 WPM',
+      },
+      {
+        id: 'starter-en-en-3',
+        title: 'Use Opposite-Hand Shift',
+        category: 'Shift',
+        advice: 'Hold Shift with the opposite pinky when typing capital letters or symbols. It keeps both wrists neutral during fast prose.',
+        drillText: 'Dhaka London Tokyo Paris New York',
+        targetMetric: 'Clean Flow',
+      },
+      {
+        id: 'starter-en-en-4',
+        title: 'Drill Numbers and Punctuation',
+        category: 'Numbers',
+        advice: 'Dedicate two short minutes daily to top-row digits and symbols. Those keys account for the biggest drops on hard tests.',
+        drillText: 'Order #42: 98.5% ready at 10:30!',
+        targetMetric: '95% Accuracy',
+      },
+    ],
+  },
+  bijoy52: {
+    bn: [
+      {
+        id: 'starter-bj-bn-1',
+        title: 'হসন্ত (g) যুক্তবর্ণে থামবেন না',
+        category: 'যুক্তবর্ণ',
+        advice: 'যুক্তবর্ণ লিখতে প্রথম অক্ষরের পর g চেপে দ্রুত পরের অক্ষর দিন। একটানা ছন্দে অনুশীলন করলে জটিল শব্দ সহজ হয়ে যায়।',
+        drillText: 'বিজ্ঞান শিক্ষা প্রযুক্তি দক্ষতা ও স্বাধীনতা',
+        targetMetric: '+৪ WPM',
+      },
+      {
+        id: 'starter-bj-bn-2',
+        title: 'আগে বসা কার-চিহ্নে অভ্যস্ত হোন',
+        category: 'কার-চিহ্ন',
+        advice: 'বিজয় ৫২ লেআউটে ই-কার (d), এ-কার (c) ও ঐ-কার (Shift+C) ব্যঞ্জনবর্ণের আগে চাপতে হয়। নিয়মিত চর্চায় এটি স্বয়ংক্রিয় হয়ে যাবে।',
+        drillText: 'আমি প্রতিদিন নিয়মিত বাংলা লেখা শিখি',
+        targetMetric: '৯৬% সঠিকতা',
+      },
+      {
+        id: 'starter-bj-bn-3',
+        title: 'লিঙ্ক (g) দিয়ে স্বরবর্ণ অনুশীলন',
+        category: 'স্বরবর্ণ',
+        advice: 'g+f = আ, g+d = ই, g+s = উ এবং g+c = এ। একই ছন্দে জোড়া কী চাপলে বানান ভুল অনেক কমে।',
+        drillText: 'আমাদের আকাশ আজ অনেক সুন্দর',
+        targetMetric: 'কম ভুল',
+      },
+      {
+        id: 'starter-bj-bn-4',
+        title: 'Shift লেয়ারের ব্যঞ্জনবর্ণ চর্চা',
+        category: 'Shift',
+        advice: 'খ (Shift+J), ঘ (Shift+O), ধ (Shift+L) ও শ (Shift+M) আলাদাভাবে চর্চা করুন। বিপরীত হাতে Shift ধরলে গতি বাড়বে।',
+        drillText: 'সকালের খবর শুনে মন খুশি হলো',
+        targetMetric: '৯৫% সঠিকতা',
+      },
+    ],
+    en: [
+      {
+        id: 'starter-bj-en-1',
+        title: 'Flow Through g-Hasanta Conjuncts',
+        category: 'Conjuncts',
+        advice: 'Link consonants smoothly with g without pausing between strokes. Muscle memory turns complex Bangla words into single motions.',
+        drillText: 'বিজ্ঞান শিক্ষা প্রযুক্তি দক্ষতা ও স্বাধীনতা',
+        targetMetric: '+4 WPM',
+      },
+      {
+        id: 'starter-bj-en-2',
+        title: 'Master Pre-Base Vowel Signs',
+        category: 'Kar Signs',
+        advice: 'In Bijoy 52, press i-kar (d), e-kar (c), and oi-kar (Shift+C) before the consonant. Practice short words until timing feels automatic.',
+        drillText: 'আমি প্রতিদিন নিয়মিত বাংলা লেখা শিখি',
+        targetMetric: '96% Accuracy',
+      },
+      {
+        id: 'starter-bj-en-3',
+        title: 'Drill Link-Key Vowels Together',
+        category: 'Vowels',
+        advice: 'Memorize g+f (আ), g+d (ই), g+s (উ), and g+c (এ) as quick two-key chords to avoid hesitation at word starts.',
+        drillText: 'আমাদের আকাশ আজ অনেক সুন্দর',
+        targetMetric: 'Fewer Errors',
+      },
+      {
+        id: 'starter-bj-en-4',
+        title: 'Practice Shifted Consonants',
+        category: 'Shift',
+        advice: 'Drill high-frequency shifted keys like খ (J), ঘ (O), ধ (L), and শ (M) using opposite-hand Shift for smoother cadence.',
+        drillText: 'সকালের খবর শুনে মন খুশি হলো',
+        targetMetric: '95% Accuracy',
+      },
+    ],
+  },
+  unicode: {
+    bn: [
+      {
+        id: 'starter-uc-bn-1',
+        title: 'একই বানানের ছন্দ ধরে রাখুন',
+        category: 'ছন্দ',
+        advice: 'ফোনেটিক ইউনিকোডে প্রতিটি শব্দের শেষে স্পেস দিয়ে পরের শব্দ শুরু করুন। মাঝপথে সংশোধন কমালে গতি দ্রুত বাড়ে।',
+        drillText: 'বাংলা ভাষায় দ্রুত ও শুদ্ধভাবে লিখি',
+        targetMetric: '+৫ WPM',
+      },
+      {
+        id: 'starter-uc-bn-2',
+        title: 'সাধারণ যুক্তবর্ণের শর্টকাট জানুন',
+        category: 'যুক্তবর্ণ',
+        advice: 'প্রায়ই ব্যবহৃত শব্দ যেমন শিক্ষা, বিজ্ঞান, বাংলাদেশ বারবার লিখে অভ্যস্ত হোন। এতে ভাবনার সময় কমে যায়।',
+        drillText: 'শিক্ষা বিজ্ঞান ও দক্ষতা উন্নয়নের চর্চা',
+        targetMetric: '৯৭% সঠিকতা',
+      },
+      {
+        id: 'starter-uc-bn-3',
+        title: 'বিরামচিহ্নের পর একটানা এগিয়ে যান',
+        category: 'নির্ভুলতা',
+        advice: 'দাঁড়ি ও কমার পর থেমে না থেকে পরের শব্দের প্রথম অক্ষর আগেই দেখে নিন। চোখে এগিয়ে পড়লে টাইপিং মসৃণ হয়।',
+        drillText: 'সময়ানুবর্তিতা, ধৈর্য ও অনুশীলনই সাফল্যের চাবিকাঠি।',
+        targetMetric: 'মসৃণ গতি',
+      },
+      {
+        id: 'starter-uc-bn-4',
+        title: 'বাংলা সংখ্যা ও তারিখের চর্চা',
+        category: 'সংখ্যা',
+        advice: 'সাল, সময় ও শতাংশ বাংলায় লেখার অভ্যাস করুন। দাপ্তরিক ও কঠিন পরীক্ষায় এতে ভালো সুবিধা পাওয়া যায়।',
+        drillText: 'প্রতিবেদন ২০২৬: ৯৮% কাজ সকাল ১০টায় শেষ।',
+        targetMetric: '৯৫% সঠিকতা',
+      },
+    ],
+    en: [
+      {
+        id: 'starter-uc-en-1',
+        title: 'Commit Words Cleanly on Space',
+        category: 'Rhythm',
+        advice: 'Type each phonetic word steadily and commit with Space without second-guessing mid-word. Clean commits sharply reduce stalls.',
+        drillText: 'বাংলা ভাষায় দ্রুত ও শুদ্ধভাবে লিখি',
+        targetMetric: '+5 WPM',
+      },
+      {
+        id: 'starter-uc-en-2',
+        title: 'Automate Frequent Conjunct Words',
+        category: 'Conjuncts',
+        advice: 'Repeat core analytical words so tricky spellings become instant reflexes rather than conscious decisions.',
+        drillText: 'শিক্ষা বিজ্ঞান ও দক্ষতা উন্নয়নের চর্চা',
+        targetMetric: '97% Accuracy',
+      },
+      {
+        id: 'starter-uc-en-3',
+        title: 'Read One Word Ahead',
+        category: 'Accuracy',
+        advice: 'Scan past commas and dari while finishing the current word. Look-ahead reading removes pauses at sentence boundaries.',
+        drillText: 'সময়ানুবর্তিতা, ধৈর্য ও অনুশীলনই সাফল্যের চাবিকাঠি।',
+        targetMetric: 'Smooth Flow',
+      },
+      {
+        id: 'starter-uc-en-4',
+        title: 'Include Bangla Digits Daily',
+        category: 'Numbers',
+        advice: 'Weave dates, times, and percentages into short drills so top-row numbers never slow down your hard tests.',
+        drillText: 'প্রতিবেদন ২০২৬: ৯৮% কাজ সকাল ১০টায় শেষ।',
+        targetMetric: '95% Accuracy',
+      },
+    ],
+  },
+};
 
 interface TipsViewProps {
   uiLang: UiLang;
@@ -27,11 +241,13 @@ export const TipsView: React.FC<TipsViewProps> = ({
   personalSessions,
 }) => {
   const t = copy(uiLang);
-  const [tips, setTips] = useState<TipItem[]>([]);
+  const [tips, setTips] = useState<TipItem[]>(() => STARTER_TIPS[mode][uiLang]);
+  const [isStarter, setIsStarter] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
-  const [recentTitles, setRecentTitles] = useState<string[]>([]);
+  const recentTitlesRef = useRef<string[]>([]);
+  const abortRef = useRef<AbortController | null>(null);
 
   // Inline quick drill state
   const [activeDrill, setActiveDrill] = useState<TipItem | null>(null);
@@ -61,38 +277,54 @@ export const TipsView: React.FC<TipsViewProps> = ({
 
   const refreshTips = useCallback(
     async (targetMode: TypingMode, targetLang: UiLang) => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch('/api/tips/refresh', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        const result = await postJson<{ tips?: TipItem[]; generatedAt?: string }>(
+          '/api/tips/refresh',
+          {
             mode: targetMode,
             uiLang: targetLang,
             avgWpm: statsSnapshot.avgWpm,
             avgAccuracy: statsSnapshot.avgAccuracy,
             weakKeys: statsSnapshot.weakKeys,
-            recentTipTitles: recentTitles,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data?.error || t.tips.error);
-        }
-        const nextTips = (data.tips || []) as TipItem[];
-        setTips(nextTips);
-        setUpdatedAt(data.generatedAt || new Date().toISOString());
-        setRecentTitles((prev) =>
-          [...nextTips.map((x) => x.title), ...prev].slice(0, 12),
+            recentTipTitles: recentTitlesRef.current,
+          },
+          {
+            signal: controller.signal,
+            uiLang: targetLang,
+            fallbackError: copy(targetLang).tips.error,
+          },
         );
+        if (controller.signal.aborted) return;
+        if (!result.ok || !result.data) {
+          throw new Error(result.error || copy(targetLang).tips.error);
+        }
+        const nextTips = Array.isArray(result.data.tips) ? result.data.tips : [];
+        if (nextTips.length === 0) {
+          throw new Error(copy(targetLang).tips.error);
+        }
+        setTips(nextTips);
+        setIsStarter(false);
+        setUpdatedAt(result.data.generatedAt || new Date().toISOString());
+        recentTitlesRef.current = [
+          ...nextTips.map((x) => x.title),
+          ...recentTitlesRef.current,
+        ].slice(0, 12);
       } catch (err) {
-        setError(err instanceof Error ? err.message : t.tips.error);
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setError(err instanceof Error ? err.message : copy(targetLang).tips.error);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     },
-    [recentTitles, statsSnapshot, t.tips.error],
+    [statsSnapshot],
   );
 
   const lastKeyRef = useRef('');
@@ -100,8 +332,17 @@ export const TipsView: React.FC<TipsViewProps> = ({
     const key = `${mode}|${uiLang}`;
     if (lastKeyRef.current === key) return;
     lastKeyRef.current = key;
+    setTips(STARTER_TIPS[mode][uiLang]);
+    setIsStarter(true);
+    setUpdatedAt(null);
     refreshTips(mode, uiLang);
   }, [mode, uiLang, refreshTips]);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const openDrill = (tip: TipItem) => {
     setActiveDrill(tip);
@@ -185,7 +426,7 @@ export const TipsView: React.FC<TipsViewProps> = ({
             </span>
           </>
         )}
-        {updatedAt && (
+        {updatedAt ? (
           <>
             <span aria-hidden="true">·</span>
             <span>
@@ -196,7 +437,12 @@ export const TipsView: React.FC<TipsViewProps> = ({
               }).format(new Date(updatedAt))}
             </span>
           </>
-        )}
+        ) : isStarter ? (
+          <>
+            <span aria-hidden="true">·</span>
+            <span className="text-[#CBD5E1]">{t.tips.starterTipsNote}</span>
+          </>
+        ) : null}
       </div>
 
       {/* Inline Quick Drill Box */}

@@ -23,6 +23,7 @@ import {
   type BijoyState,
 } from '../lib/bijoyMapper.ts';
 import { transliteratePhoneticWord } from '../lib/phoneticMapper.ts';
+import { postJson } from '../lib/api.ts';
 import {
   copy,
   DIFFICULTY_LABELS,
@@ -245,25 +246,28 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
         resetTypingState(targetDur);
       }
       try {
-        const res = await fetch('/api/passages/generate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-          body: JSON.stringify({
+        const response = await postJson<PassageData>(
+          '/api/passages/generate',
+          {
             mode: targetMode,
             difficulty: targetDiff,
             durationSec: targetDur,
             recentTopics,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data?.error || t.test.passageError);
-        }
+          },
+          {
+            signal: controller.signal,
+            uiLang,
+            fallbackError: t.test.passageError,
+          },
+        );
         if (controller.signal.aborted) return;
+        if (!response.ok || !response.data) {
+          throw new Error(response.error || t.test.passageError);
+        }
+        const data = response.data;
         // Swap seamlessly unless the user already started typing on the starter passage
         if (!options?.keepCurrentWhileLoading || startedAtRef.current === null) {
-          setPassage(data as PassageData);
+          setPassage(data);
           if (!options?.keepCurrentWhileLoading) {
             resetTypingState(targetDur);
           }
@@ -279,7 +283,7 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
         }
       }
     },
-    [recentTopics, resetTypingState, t.test.passageError],
+    [recentTopics, resetTypingState, t.test.passageError, uiLang],
   );
 
   // Initial load & reload on mode / difficulty / duration change
