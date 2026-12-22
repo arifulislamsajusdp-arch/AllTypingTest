@@ -173,13 +173,20 @@ function AppShell() {
       {/* Clean 3-zone Top Bar Contract */}
       <header className="no-print sticky top-0 z-30 bg-[#0B0F17]/95 backdrop-blur-sm border-b border-[#1F2A3E]">
         <div className="max-w-[1160px] mx-auto px-5 h-16 flex items-center justify-between gap-8">
-          {/* Zone 1: Single-element brand wordmark */}
+          {/* Zone 1: Brand logo mark + wordmark */}
           <button
             type="button"
             onClick={() => setView('test')}
-            className="text-lg font-bold tracking-tight text-[#E2E8F0] hover:text-[#FDE68A] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-[#E2E8F0] hover:text-[#FDE68A] transition-colors whitespace-nowrap shrink-0"
           >
-            {t.brand}
+            <img
+              src="/favicon.svg"
+              alt=""
+              width={26}
+              height={26}
+              className="w-[26px] h-[26px] rounded-md shrink-0"
+            />
+            <span>{t.brand}</span>
           </button>
 
           {/* Zone 2: 4 concise single-line nav links */}

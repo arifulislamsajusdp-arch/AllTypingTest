@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#172033"/>
+      <stop offset="100%" stop-color="#0B0F17"/>
+    </linearGradient>
+    <linearGradient id="amber" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+  <!-- Outer dark keycap tile -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#bg)" stroke="#F59E0B" stroke-width="2.5"/>
+  <!-- Inner subtle keycap bevel -->
+  <rect x="7" y="7" width="50" height="46" rx="10" fill="#121826" stroke="#2E3D58" stroke-width="1.2"/>
+  <!-- Bold L glyph -->
+  <path d="M18 19 H26.5 V39 H37.5 V46 H18 Z" fill="#FFFBEB"/>
+  <!-- Crisp amber typing caret -->
+  <rect x="42" y="18" width="5.5" height="28" rx="2.75" fill="url(#amber)"/>
+</svg>
