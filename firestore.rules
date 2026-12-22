@@ -1,0 +1,285 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidMode(mode) {
+      return mode is string && mode in ['english', 'bijoy52', 'unicode'];
+    }
+
+    function isValidDifficulty(diff) {
+      return diff is string && diff in ['easy', 'medium', 'hard'];
+    }
+
+    function isValidInputMethod(method) {
+      return method is string && method in ['builtin', 'system'];
+    }
+
+    function isValidBestWpmMap(m) {
+      return m is map
+        && m.keys().hasAll(['english', 'bijoy52', 'unicode'])
+        && m.keys().hasOnly(['english', 'bijoy52', 'unicode'])
+        && m.english is number && m.english >= 0 && m.english <= 300
+        && m.bijoy52 is number && m.bijoy52 >= 0 && m.bijoy52 <= 300
+        && m.unicode is number && m.unicode >= 0 && m.unicode <= 300;
+    }
+
+    function isValidOptionalString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'uiLang',
+          'preferredMode',
+          'preferredInputMethod',
+          'completedLessons',
+          'bestWpm',
+          'totalTests',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'photoURL',
+          'uiLang',
+          'preferredMode',
+          'preferredInputMethod',
+          'completedLessons',
+          'bestWpm',
+          'totalTests',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && (!('photoURL' in data) || isValidOptionalString(data.photoURL, 400))
+        && data.uiLang is string && data.uiLang in ['bn', 'en']
+        && isValidMode(data.preferredMode)
+        && isValidInputMethod(data.preferredInputMethod)
+        && data.completedLessons is list
+        && data.completedLessons.size() <= 50
+        && (data.completedLessons.size() == 0 || (data.completedLessons[0] is string && data.completedLessons[0].size() <= 64))
+        && isValidBestWpmMap(data.bestWpm)
+        && data.totalTests is number && data.totalTests >= 0 && data.totalTests <= 100000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTypingSession(data, pathUid) {
+      return data.keys().hasAll([
+          'uid',
+          'mode',
+          'inputMethod',
+          'difficulty',
+          'durationSec',
+          'wpm',
+          'rawWpm',
+          'accuracy',
+          'correctChars',
+          'errorChars',
+          'totalChars',
+          'weakKeys',
+          'wpmSeries',
+          'passageTitle',
+          'passageHash',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'mode',
+          'inputMethod',
+          'difficulty',
+          'durationSec',
+          'wpm',
+          'rawWpm',
+          'accuracy',
+          'correctChars',
+          'errorChars',
+          'totalChars',
+          'weakKeys',
+          'wpmSeries',
+          'passageTitle',
+          'passageHash',
+          'createdAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == pathUid
+        && isValidMode(data.mode)
+        && isValidInputMethod(data.inputMethod)
+        && isValidDifficulty(data.difficulty)
+        && data.durationSec is number && data.durationSec >= 15 && data.durationSec <= 600
+        && data.wpm is number && data.wpm >= 0 && data.wpm <= 300
+        && data.rawWpm is number && data.rawWpm >= 0 && data.rawWpm <= 350
+        && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100
+        && data.correctChars is number && data.correctChars >= 0 && data.correctChars <= 20000
+        && data.errorChars is number && data.errorChars >= 0 && data.errorChars <= 20000
+        && data.totalChars is number && data.totalChars >= 0 && data.totalChars <= 40000
+        && data.weakKeys is list
+        && data.weakKeys.size() <= 10
+        && (data.weakKeys.size() == 0 || (data.weakKeys[0] is string && data.weakKeys[0].size() <= 16))
+        && data.wpmSeries is list
+        && data.wpmSeries.size() <= 60
+        && (data.wpmSeries.size() == 0 || data.wpmSeries[0] is number)
+        && data.passageTitle is string && data.passageTitle.size() <= 120
+        && data.passageHash is string && data.passageHash.size() <= 64
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'mode',
+          'difficulty',
+          'durationSec',
+          'wpm',
+          'rawWpm',
+          'accuracy',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'photoURL',
+          'mode',
+          'difficulty',
+          'durationSec',
+          'wpm',
+          'rawWpm',
+          'accuracy',
+          'createdAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50
+        && (!('photoURL' in data) || isValidOptionalString(data.photoURL, 400))
+        && isValidMode(data.mode)
+        && isValidDifficulty(data.difficulty)
+        && data.durationSec is number && data.durationSec >= 15 && data.durationSec <= 600
+        && data.wpm is number && data.wpm >= 0 && data.wpm <= 300
+        && data.rawWpm is number && data.rawWpm >= 0 && data.rawWpm <= 350
+        && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection: /users/{uid} (Private Owner-Only) ---
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(uid)
+        && isOwner(uid)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(uid)
+        && isOwner(uid)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update preferences
+          incoming().diff(existing()).affectedKeys().hasOnly(['uiLang', 'preferredMode', 'preferredInputMethod', 'displayName', 'photoURL', 'updatedAt'])
+          // Action: Complete lesson
+          || incoming().diff(existing()).affectedKeys().hasOnly(['completedLessons', 'updatedAt'])
+          // Action: Record test completion summary
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['bestWpm', 'totalTests', 'updatedAt'])
+            && incoming().totalTests >= existing().totalTests
+          )
+        );
+
+      allow delete: if false;
+
+      // --- Subcollection: /users/{uid}/sessions/{sessionId} (Owner-Only Immutable History) ---
+      match /sessions/{sessionId} {
+        allow get: if isValidId(uid)
+          && isValidId(sessionId)
+          && isOwner(uid)
+          && exists(/databases/$(database)/documents/users/$(uid));
+
+        allow list: if isOwner(uid)
+          && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerified()
+          && isValidId(uid)
+          && isValidId(sessionId)
+          && isOwner(uid)
+          && isValidTypingSession(incoming(), uid)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(uid));
+
+        allow update: if false;
+
+        allow delete: if isVerified()
+          && isValidId(uid)
+          && isValidId(sessionId)
+          && isOwner(uid)
+          && existing().uid == request.auth.uid;
+      }
+    }
+
+    // --- Collection: /leaderboard/{entryId} (Public Non-PII Rankings) ---
+    match /leaderboard/{entryId} {
+      allow get: if isValidId(entryId);
+
+      allow list: if resource.data.mode in ['english', 'bijoy52', 'unicode']
+        && resource.data.difficulty in ['easy', 'medium', 'hard']
+        && resource.data.wpm >= 0
+        && resource.data.wpm <= 300;
+
+      allow create: if isVerified()
+        && isValidId(entryId)
+        && isValidLeaderboardEntry(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerified()
+        && isValidId(entryId)
+        && existing().uid == request.auth.uid;
+    }
+  }
+}

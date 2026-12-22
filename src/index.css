@@ -1,0 +1,103 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
+  --font-bangla: "Hind Siliguri", "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: #0B0F17;
+  --color-surface: #121826;
+  --color-surface-raised: #172033;
+  --color-surface-active: #1D2840;
+  --color-hairline: #1F2A3E;
+  --color-hairline-strong: #2E3D58;
+
+  --color-ink: #E2E8F0;
+  --color-ink-muted: #94A3B8;
+  --color-ink-dim: #56657D;
+
+  --color-accent: #F59E0B;
+  --color-accent-soft: #FDE68A;
+  --color-success: #10B981;
+  --color-danger: #F43F5E;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #0B0F17;
+    color: #E2E8F0;
+    font-family: "Plus Jakarta Sans", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
+    min-height: 100%;
+    overflow-x: hidden;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    &:focus-visible {
+      outline: 2px solid #F59E0B;
+      outline-offset: 2px;
+    }
+  }
+}
+
+.font-bangla {
+  font-family: "Hind Siliguri", "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+  font-optical-sizing: auto;
+}
+
+.font-stage-en {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-variant-ligatures: none;
+}
+
+.font-stage-bn {
+  font-family: "Hind Siliguri", "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+  letter-spacing: 0.01em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes caret-pulse {
+  0%, 48% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0.25;
+  }
+}
+
+.caret-blink {
+  animation: caret-pulse 1.05s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caret-blink {
+    animation: none;
+  }
+}
+
+/* Subtle dark scrollbars for stage and tables */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0B0F17;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1F2A3E;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #2E3D58;
+}

@@ -1,0 +1,219 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private owner-only user preferences, completed lessons, and personal best summary.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated user ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Publicly shown display name."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Optional avatar URL."
+        },
+        "uiLang": {
+          "type": "string",
+          "enum": ["bn", "en"],
+          "description": "Preferred UI language."
+        },
+        "preferredMode": {
+          "type": "string",
+          "enum": ["english", "bijoy52", "unicode"],
+          "description": "Preferred typing mode."
+        },
+        "preferredInputMethod": {
+          "type": "string",
+          "enum": ["builtin", "system"],
+          "description": "Preferred Bangla input method."
+        },
+        "completedLessons": {
+          "type": "array",
+          "description": "Bounded list of completed lesson IDs (max 50)."
+        },
+        "bestWpm": {
+          "type": "object",
+          "description": "Best net WPM per mode (english, bijoy52, unicode)."
+        },
+        "totalTests": {
+          "type": "number",
+          "description": "Total completed typing tests."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "uiLang", "preferredMode", "preferredInputMethod", "completedLessons", "bestWpm", "totalTests", "createdAt", "updatedAt"]
+    },
+    "TypingSession": {
+      "title": "TypingSession",
+      "description": "Immutable personal typing test result record owned by a single user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner user ID."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["english", "bijoy52", "unicode"],
+          "description": "Typing mode."
+        },
+        "inputMethod": {
+          "type": "string",
+          "enum": ["builtin", "system"],
+          "description": "Input mapper used."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["easy", "medium", "hard"],
+          "description": "Passage difficulty level."
+        },
+        "durationSec": {
+          "type": "number",
+          "description": "Selected test duration in seconds."
+        },
+        "wpm": {
+          "type": "number",
+          "description": "Net words per minute."
+        },
+        "rawWpm": {
+          "type": "number",
+          "description": "Raw words per minute before error deductions."
+        },
+        "accuracy": {
+          "type": "number",
+          "description": "Percentage of accurate keystrokes (0-100)."
+        },
+        "correctChars": {
+          "type": "number",
+          "description": "Count of correctly typed characters."
+        },
+        "errorChars": {
+          "type": "number",
+          "description": "Count of mistyped characters."
+        },
+        "totalChars": {
+          "type": "number",
+          "description": "Total characters attempted."
+        },
+        "weakKeys": {
+          "type": "array",
+          "description": "Top mistyped characters (max 10)."
+        },
+        "wpmSeries": {
+          "type": "array",
+          "description": "Sampled WPM snapshots over time (max 60)."
+        },
+        "passageTitle": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Title or topic of the practiced passage."
+        },
+        "passageHash": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Short hash used to prevent repeating passages."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when session completed."
+        }
+      },
+      "required": ["uid", "mode", "inputMethod", "difficulty", "durationSec", "wpm", "rawWpm", "accuracy", "correctChars", "errorChars", "totalChars", "weakKeys", "wpmSeries", "passageTitle", "passageHash", "createdAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII ranking entry shown on the global leaderboard.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner user ID for ownership enforcement."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "description": "Public display name without email or PII."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Optional avatar URL."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["english", "bijoy52", "unicode"],
+          "description": "Typing mode."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["easy", "medium", "hard"],
+          "description": "Difficulty level."
+        },
+        "durationSec": {
+          "type": "number",
+          "description": "Test duration in seconds."
+        },
+        "wpm": {
+          "type": "number",
+          "description": "Net words per minute."
+        },
+        "rawWpm": {
+          "type": "number",
+          "description": "Raw words per minute."
+        },
+        "accuracy": {
+          "type": "number",
+          "description": "Accuracy percentage (0-100)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the ranking entry."
+        }
+      },
+      "required": ["uid", "displayName", "mode", "difficulty", "durationSec", "wpm", "rawWpm", "accuracy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile document storing preferences, lesson progress, and best scores."
+    },
+    "/users/{uid}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/TypingSession" },
+      "description": "Owner-only immutable typing session history used for personal progress tracking."
+    },
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public non-PII global leaderboard entries filterable by mode, difficulty, and duration."
+    }
+  }
+}

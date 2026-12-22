@@ -1,0 +1,6 @@
+{
+  "name": "LipiType Studio",
+  "description": "Multilingual typing tutor and speed test platform for English, Bijoy 52, and Bangla Unicode with fresh AI-generated passages, adaptive coaching tips, dual keyboard mapping, and a global leaderboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

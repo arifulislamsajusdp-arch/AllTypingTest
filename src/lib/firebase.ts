@@ -1,0 +1,419 @@
+import { initializeApp } from 'firebase/app';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocFromServer,
+  getDocs,
+  getFirestore,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  type Timestamp,
+} from 'firebase/firestore';
+import firebaseConfig from '../../firebase-applet-config.json';
+import type {
+  Difficulty,
+  InputMethod,
+  LeaderboardEntry,
+  SessionRecord,
+  TestResult,
+  TypingMode,
+  UiLang,
+  UserProfile,
+} from '../types.ts';
+
+const app = initializeApp(firebaseConfig);
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const auth = getAuth(app);
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null,
+): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo:
+        auth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+export async function testConnection(): Promise<void> {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+    }
+  }
+}
+
+export async function signInWithGoogle(): Promise<User> {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const cred = await signInWithPopup(auth, provider);
+  return cred.user;
+}
+
+export async function signOutUser(): Promise<void> {
+  await signOut(auth);
+}
+
+function makeDocId(prefix: string): string {
+  const rand = Math.random().toString(36).slice(2, 10);
+  return `${prefix}-${Date.now()}-${rand}`.replace(/[^a-zA-Z0-9_-]/g, '');
+}
+
+function safeDisplayName(user: User): string {
+  const raw = (user.displayName || user.email?.split('@')[0] || 'Typist').trim();
+  return raw.slice(0, 50) || 'Typist';
+}
+
+function safePhotoUrl(user: User): string {
+  return (user.photoURL || '').slice(0, 400);
+}
+
+function timestampToMs(val: unknown): number {
+  if (!val) return Date.now();
+  if (typeof val === 'object' && val !== null && 'toMillis' in val) {
+    return (val as Timestamp).toMillis();
+  }
+  return Date.now();
+}
+
+export async function ensureUserProfile(user: User): Promise<UserProfile> {
+  const path = `users/${user.uid}`;
+  try {
+    const ref = doc(db, 'users', user.uid);
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      const data = snap.data() as UserProfile;
+      return {
+        ...data,
+        completedLessons: Array.isArray(data.completedLessons) ? data.completedLessons : [],
+        bestWpm: data.bestWpm || { english: 0, bijoy52: 0, unicode: 0 },
+        totalTests: Number(data.totalTests || 0),
+      };
+    }
+
+    const freshProfile: UserProfile = {
+      uid: user.uid,
+      displayName: safeDisplayName(user),
+      photoURL: safePhotoUrl(user),
+      uiLang: 'bn',
+      preferredMode: 'english',
+      preferredInputMethod: 'builtin',
+      completedLessons: [],
+      bestWpm: {
+        english: 0,
+        bijoy52: 0,
+        unicode: 0,
+      },
+      totalTests: 0,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    await setDoc(ref, freshProfile);
+    return {
+      ...freshProfile,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function updateUserPreferences(
+  uid: string,
+  prefs: {
+    uiLang?: UiLang;
+    preferredMode?: TypingMode;
+    preferredInputMethod?: InputMethod;
+  },
+): Promise<void> {
+  const path = `users/${uid}`;
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      ...prefs,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function markLessonCompleted(
+  uid: string,
+  existingLessons: string[],
+  lessonId: string,
+): Promise<string[]> {
+  if (existingLessons.includes(lessonId)) return existingLessons;
+  const nextLessons = [...existingLessons, lessonId.slice(0, 64)].slice(0, 50);
+  const path = `users/${uid}`;
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      completedLessons: nextLessons,
+      updatedAt: serverTimestamp(),
+    });
+    return nextLessons;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function recordCompletedTest(
+  user: User,
+  profile: UserProfile,
+  result: TestResult,
+): Promise<{ isPersonalBest: boolean; updatedProfile: UserProfile; session: SessionRecord }> {
+  const clampedWpm = Math.max(0, Math.min(300, Math.round(result.wpm)));
+  const clampedRaw = Math.max(0, Math.min(350, Math.round(result.rawWpm)));
+  const clampedAcc = Math.max(0, Math.min(100, Math.round(result.accuracy * 10) / 10));
+  const clampedDuration = Math.max(15, Math.min(600, Math.round(result.durationSec)));
+  const weakKeys = result.weakKeys.slice(0, 10).map((k) => String(k).slice(0, 16));
+  const wpmSeries = result.wpmSeries.slice(0, 60).map((n) => Math.max(0, Math.min(350, Math.round(n))));
+
+  const sessionId = makeDocId('s');
+  const sessionPath = `users/${user.uid}/sessions/${sessionId}`;
+
+  const sessionPayload = {
+    uid: user.uid,
+    mode: result.mode,
+    inputMethod: result.inputMethod,
+    difficulty: result.difficulty,
+    durationSec: clampedDuration,
+    wpm: clampedWpm,
+    rawWpm: clampedRaw,
+    accuracy: clampedAcc,
+    correctChars: Math.max(0, Math.min(20000, Math.round(result.correctChars))),
+    errorChars: Math.max(0, Math.min(20000, Math.round(result.errorChars))),
+    totalChars: Math.max(0, Math.min(40000, Math.round(result.totalChars))),
+    weakKeys,
+    wpmSeries,
+    passageTitle: String(result.passageTitle || 'Typing Session').slice(0, 120),
+    passageHash: String(result.passageHash || 'hash').slice(0, 64),
+    createdAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'users', user.uid, 'sessions', sessionId), sessionPayload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, sessionPath);
+  }
+
+  const prevBest = profile.bestWpm?.[result.mode] ?? 0;
+  const isPersonalBest = clampedWpm > prevBest;
+  const nextBestMap = {
+    english: profile.bestWpm?.english ?? 0,
+    bijoy52: profile.bestWpm?.bijoy52 ?? 0,
+    unicode: profile.bestWpm?.unicode ?? 0,
+    [result.mode]: Math.max(prevBest, clampedWpm),
+  };
+  const nextTotalTests = Math.min(100000, (profile.totalTests || 0) + 1);
+
+  try {
+    await updateDoc(doc(db, 'users', user.uid), {
+      bestWpm: nextBestMap,
+      totalTests: nextTotalTests,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `users/${user.uid}`);
+  }
+
+  // Publish non-PII summary to public leaderboard if score has meaningful activity
+  if (result.totalChars >= 10 && clampedWpm > 0) {
+    const entryId = makeDocId('lb');
+    const lbPath = `leaderboard/${entryId}`;
+    try {
+      await setDoc(doc(db, 'leaderboard', entryId), {
+        uid: user.uid,
+        displayName: safeDisplayName(user),
+        photoURL: safePhotoUrl(user),
+        mode: result.mode,
+        difficulty: result.difficulty,
+        durationSec: clampedDuration,
+        wpm: clampedWpm,
+        rawWpm: clampedRaw,
+        accuracy: clampedAcc,
+        createdAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, lbPath);
+    }
+  }
+
+  const sessionRecord: SessionRecord = {
+    id: sessionId,
+    uid: user.uid,
+    mode: result.mode,
+    inputMethod: result.inputMethod,
+    difficulty: result.difficulty,
+    durationSec: clampedDuration,
+    wpm: clampedWpm,
+    rawWpm: clampedRaw,
+    accuracy: clampedAcc,
+    correctChars: sessionPayload.correctChars,
+    errorChars: sessionPayload.errorChars,
+    totalChars: sessionPayload.totalChars,
+    weakKeys,
+    wpmSeries,
+    passageTitle: sessionPayload.passageTitle,
+    passageHash: sessionPayload.passageHash,
+    createdAtMs: Date.now(),
+  };
+
+  return {
+    isPersonalBest,
+    updatedProfile: {
+      ...profile,
+      bestWpm: nextBestMap,
+      totalTests: nextTotalTests,
+    },
+    session: sessionRecord,
+  };
+}
+
+export async function fetchPersonalSessions(uid: string): Promise<SessionRecord[]> {
+  const path = `users/${uid}/sessions`;
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'sessions'),
+      where('uid', '==', uid),
+      orderBy('createdAt', 'desc'),
+      limit(50),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        uid: String(data.uid || uid),
+        mode: data.mode as TypingMode,
+        inputMethod: data.inputMethod as InputMethod,
+        difficulty: data.difficulty as Difficulty,
+        durationSec: Number(data.durationSec || 60),
+        wpm: Number(data.wpm || 0),
+        rawWpm: Number(data.rawWpm || 0),
+        accuracy: Number(data.accuracy || 0),
+        correctChars: Number(data.correctChars || 0),
+        errorChars: Number(data.errorChars || 0),
+        totalChars: Number(data.totalChars || 0),
+        weakKeys: Array.isArray(data.weakKeys) ? data.weakKeys.map(String) : [],
+        wpmSeries: Array.isArray(data.wpmSeries) ? data.wpmSeries.map(Number) : [],
+        passageTitle: String(data.passageTitle || ''),
+        passageHash: String(data.passageHash || ''),
+        createdAtMs: timestampToMs(data.createdAt),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchLeaderboard(filters: {
+  mode: TypingMode;
+  difficulty?: Difficulty | 'all';
+  durationSec?: number | 'all';
+}): Promise<LeaderboardEntry[]> {
+  const path = 'leaderboard';
+  try {
+    // Query satisfies hardened list rule invariants (mode, difficulty, wpm bounds).
+    const constraints = [
+      where('mode', '==', filters.mode),
+      where('wpm', '>=', 0),
+      where('wpm', '<=', 300),
+      limit(50),
+    ];
+    if (filters.difficulty && filters.difficulty !== 'all') {
+      constraints.unshift(where('difficulty', '==', filters.difficulty));
+    } else {
+      constraints.unshift(where('difficulty', 'in', ['easy', 'medium', 'hard']));
+    }
+
+    const q = query(collection(db, path), ...constraints);
+    const snap = await getDocs(q);
+    let entries = snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        uid: String(data.uid || ''),
+        displayName: String(data.displayName || 'Typist'),
+        photoURL: data.photoURL ? String(data.photoURL) : undefined,
+        mode: data.mode as TypingMode,
+        difficulty: data.difficulty as Difficulty,
+        durationSec: Number(data.durationSec || 60),
+        wpm: Number(data.wpm || 0),
+        rawWpm: Number(data.rawWpm || 0),
+        accuracy: Number(data.accuracy || 0),
+        createdAtMs: timestampToMs(data.createdAt),
+      };
+    });
+
+    if (filters.durationSec && filters.durationSec !== 'all') {
+      entries = entries.filter((e) => e.durationSec === filters.durationSec);
+    }
+
+    entries.sort((a, b) => {
+      if (b.wpm !== a.wpm) return b.wpm - a.wpm;
+      return b.accuracy - a.accuracy;
+    });
+
+    return entries.slice(0, 50);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
