@@ -1,5 +1,6 @@
 import React from 'react';
 import { BIJOY_NORMAL_MAP, BIJOY_SHIFT_MAP, getBijoyHintForChar } from '../lib/bijoyMapper.ts';
+import { getPhoneticHintForChar } from '../lib/phoneticMapper.ts';
 import type { TypingMode, UiLang } from '../types.ts';
 
 interface KeyDef {
@@ -114,6 +115,18 @@ function getTargetKeyInfo(char: string, mode: TypingMode): { key: string; shift:
     const hint = getBijoyHintForChar(char);
     if (!hint) return null;
     return { key: hint.key, shift: hint.shift, combo: hint.sequenceHint };
+  }
+
+  if (mode === 'unicode') {
+    const phonetic = getPhoneticHintForChar(char);
+    if (!phonetic) return null;
+    if (phonetic === 'Space') return { key: ' ', shift: false };
+    const first = phonetic[0];
+    if (first in SHIFTED_SYMBOL_TO_BASE) {
+      return { key: SHIFTED_SYMBOL_TO_BASE[first], shift: true, combo: phonetic };
+    }
+    const isUpper = first >= 'A' && first <= 'Z';
+    return { key: first.toLowerCase(), shift: isUpper, combo: phonetic };
   }
 
   if (mode === 'english') {

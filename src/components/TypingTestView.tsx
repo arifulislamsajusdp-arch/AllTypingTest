@@ -23,6 +23,12 @@ import {
   type BijoyState,
 } from '../lib/bijoyMapper.ts';
 import { transliteratePhoneticWord } from '../lib/phoneticMapper.ts';
+import {
+  applyBijoyDirectChange,
+  applyPhoneticDirectChange,
+  hasBanglaChars,
+  normalizeKeyForBijoy,
+} from '../lib/inputHelpers.ts';
 import { postJson } from '../lib/api.ts';
 import {
   copy,
@@ -497,12 +503,13 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
 
     // Built-in Bijoy 52 interceptor
     if (mode === 'bijoy52' && inputMethod === 'builtin') {
-      const res = applyBijoyKey(bijoyState, e.key, e.shiftKey);
+      const normalizedKey = normalizeKeyForBijoy(e.key, e.shiftKey);
+      const res = applyBijoyKey(bijoyState, normalizedKey, e.shiftKey);
       if (res.handled) {
         e.preventDefault();
         markStarted();
         setBijoyState(res.state);
-        if (e.key !== 'Backspace') trackMismatch(res.state.text);
+        if (normalizedKey !== 'Backspace') trackMismatch(res.state.text);
       }
       return;
     }
@@ -557,52 +564,28 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
 
     const rawVal = e.target.value;
 
-    // Mobile virtual keyboard fallback for built-in Bijoy 52 / Phonetic Unicode
+    // Mobile virtual keyboard, paste, or OS Bangla IME fallback for built-in Bijoy 52 / Phonetic Unicode
     if (mode === 'bijoy52' && inputMethod === 'builtin') {
-      const prevLen = effectiveTyped.length;
-      if (rawVal.length < prevLen) {
-        const res = applyBijoyKey(bijoyState, 'Backspace', false);
-        setBijoyState(res.state);
-      } else {
-        const added = rawVal.slice(-1);
-        if (added) {
-          markStarted();
-          const isUpper = added >= 'A' && added <= 'Z';
-          const res = applyBijoyKey(bijoyState, added, isUpper);
-          setBijoyState(res.state);
-          trackMismatch(res.state.text);
+      const next = applyBijoyDirectChange(bijoyState, inputDisplayValue, rawVal);
+      if (next.text !== bijoyState.text || next.pendingPreKar !== bijoyState.pendingPreKar) {
+        markStarted();
+        setBijoyState(next);
+        if (next.text.length > bijoyState.text.length) {
+          trackMismatch(next.text);
         }
       }
       return;
     }
 
     if (mode === 'unicode' && inputMethod === 'builtin') {
-      if (rawVal.length < effectiveTyped.length) {
-        if (phoneticBuffer.length > 0) setPhoneticBuffer((p) => p.slice(0, -1));
-        else {
-          const arr = Array.from(phoneticCommitted);
-          arr.pop();
-          setPhoneticCommitted(arr.join(''));
-        }
-      } else {
-        const added = rawVal.slice(-1);
-        if (added) {
-          markStarted();
-          if (added === ' ') {
-            const nextCommitted = phoneticCommitted + transliteratePhoneticWord(phoneticBuffer) + ' ';
-            setPhoneticCommitted(nextCommitted);
-            setPhoneticBuffer('');
-            trackMismatch(nextCommitted);
-          } else if (/^[a-zA-Z0-9.`^:]$/.test(added)) {
-            const nextBuf = phoneticBuffer + added;
-            setPhoneticBuffer(nextBuf);
-            trackMismatch(phoneticCommitted + transliteratePhoneticWord(nextBuf));
-          } else {
-            const nextCommitted = phoneticCommitted + transliteratePhoneticWord(phoneticBuffer) + added;
-            setPhoneticCommitted(nextCommitted);
-            setPhoneticBuffer('');
-            trackMismatch(nextCommitted);
-          }
+      const next = applyPhoneticDirectChange(phoneticCommitted, phoneticBuffer, inputDisplayValue, rawVal);
+      const nextEffective = next.committed + transliteratePhoneticWord(next.buffer);
+      if (next.committed !== phoneticCommitted || next.buffer !== phoneticBuffer) {
+        markStarted();
+        setPhoneticCommitted(next.committed);
+        setPhoneticBuffer(next.buffer);
+        if (nextEffective.length > effectiveTyped.length) {
+          trackMismatch(nextEffective);
         }
       }
       return;
@@ -939,10 +922,24 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
               onCompositionStart={() => { composingRef.current = true; }}
               onCompositionEnd={(e) => {
                 composingRef.current = false;
+                const rawVal = e.currentTarget.value;
                 if (mode === 'english' || inputMethod === 'system') {
-                  const val = normalizeBanglaForCompare(e.currentTarget.value);
+                  const val = normalizeBanglaForCompare(rawVal);
                   setTypedText(val);
                   if (val.length > 0) markStarted();
+                  return;
+                }
+                if (hasBanglaChars(e.data || rawVal)) {
+                  if (mode === 'bijoy52') {
+                    const next = applyBijoyDirectChange(bijoyState, inputDisplayValue, rawVal);
+                    setBijoyState(next);
+                    if (next.text.length > 0) markStarted();
+                  } else if (mode === 'unicode') {
+                    const next = applyPhoneticDirectChange(phoneticCommitted, phoneticBuffer, inputDisplayValue, rawVal);
+                    setPhoneticCommitted(next.committed);
+                    setPhoneticBuffer(next.buffer);
+                    if (next.committed.length > 0 || next.buffer.length > 0) markStarted();
+                  }
                 }
               }}
               onFocus={() => setIsFocused(true)}

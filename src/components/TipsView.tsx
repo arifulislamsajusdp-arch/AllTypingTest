@@ -7,6 +7,12 @@ import {
   type BijoyState,
 } from '../lib/bijoyMapper.ts';
 import { transliteratePhoneticWord } from '../lib/phoneticMapper.ts';
+import {
+  applyBijoyDirectChange,
+  applyPhoneticDirectChange,
+  hasBanglaChars,
+  normalizeKeyForBijoy,
+} from '../lib/inputHelpers.ts';
 import { postJson } from '../lib/api.ts';
 import { copy, MODE_LABELS, toBnDigits } from '../lib/i18n.ts';
 import { splitGraphemes } from '../lib/scoring.ts';
@@ -360,6 +366,9 @@ export const TipsView: React.FC<TipsViewProps> = ({
         ? phoneticCommitted + transliteratePhoneticWord(phoneticBuffer)
         : drillTyped;
 
+  const drillDisplayValue =
+    mode === 'bijoy52' ? bijoyState.text + bijoyState.pendingPreKar : effectiveDrill;
+
   const targetGraphemes = splitGraphemes(activeDrill?.drillText || '');
   const typedGraphemes = splitGraphemes(effectiveDrill);
   const drillComplete = activeDrill && typedGraphemes.length >= targetGraphemes.length && targetGraphemes.length > 0;
@@ -498,50 +507,27 @@ export const TipsView: React.FC<TipsViewProps> = ({
             <input
               ref={drillInputRef}
               type="text"
-              value={effectiveDrill}
+              value={drillDisplayValue}
               onChange={(e) => {
                 const rawVal = e.target.value;
                 if (mode === 'bijoy52') {
-                  if (rawVal.length < effectiveDrill.length) {
-                    const res = applyBijoyKey(bijoyState, 'Backspace', false);
-                    setBijoyState(res.state);
-                  } else {
-                    const added = rawVal.slice(-1);
-                    if (added) {
-                      const res = applyBijoyKey(bijoyState, added, added >= 'A' && added <= 'Z');
-                      setBijoyState(res.state);
-                    }
-                  }
+                  setBijoyState(applyBijoyDirectChange(bijoyState, drillDisplayValue, rawVal));
                   return;
                 }
                 if (mode === 'unicode') {
-                  if (rawVal.length < effectiveDrill.length) {
-                    if (phoneticBuffer.length > 0) setPhoneticBuffer((p) => p.slice(0, -1));
-                    else {
-                      const arr = Array.from(phoneticCommitted);
-                      arr.pop();
-                      setPhoneticCommitted(arr.join(''));
-                    }
-                  } else {
-                    const added = rawVal.slice(-1);
-                    if (added === ' ') {
-                      setPhoneticCommitted((p) => p + transliteratePhoneticWord(phoneticBuffer) + ' ');
-                      setPhoneticBuffer('');
-                    } else if (/^[a-zA-Z0-9.`^:]$/.test(added)) {
-                      setPhoneticBuffer((p) => p + added);
-                    } else if (added) {
-                      setPhoneticCommitted((p) => p + transliteratePhoneticWord(phoneticBuffer) + added);
-                      setPhoneticBuffer('');
-                    }
-                  }
+                  const next = applyPhoneticDirectChange(phoneticCommitted, phoneticBuffer, drillDisplayValue, rawVal);
+                  setPhoneticCommitted(next.committed);
+                  setPhoneticBuffer(next.buffer);
                   return;
                 }
                 setDrillTyped(normalizeBanglaForCompare(rawVal));
               }}
               onKeyDown={(e) => {
                 if (e.metaKey || e.ctrlKey || e.altKey || e.key === 'Unidentified' || e.nativeEvent.isComposing) return;
+                if (e.key.length === 1 && hasBanglaChars(e.key)) return;
                 if (mode === 'bijoy52') {
-                  const res = applyBijoyKey(bijoyState, e.key, e.shiftKey);
+                  const normalizedKey = normalizeKeyForBijoy(e.key, e.shiftKey);
+                  const res = applyBijoyKey(bijoyState, normalizedKey, e.shiftKey);
                   if (res.handled) {
                     e.preventDefault();
                     setBijoyState(res.state);

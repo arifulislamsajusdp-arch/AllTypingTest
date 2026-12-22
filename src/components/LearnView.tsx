@@ -7,6 +7,12 @@ import {
   type BijoyState,
 } from '../lib/bijoyMapper.ts';
 import { transliteratePhoneticWord } from '../lib/phoneticMapper.ts';
+import {
+  applyBijoyDirectChange,
+  applyPhoneticDirectChange,
+  hasBanglaChars,
+  normalizeKeyForBijoy,
+} from '../lib/inputHelpers.ts';
 import { LESSONS } from '../lib/lessons.ts';
 import { copy, DIFFICULTY_LABELS, MODE_LABELS, toBnDigits } from '../lib/i18n.ts';
 import { splitGraphemes } from '../lib/scoring.ts';
@@ -81,6 +87,11 @@ export const LearnView: React.FC<LearnViewProps> = ({
         ? phoneticCommitted + transliteratePhoneticWord(phoneticBuffer)
         : typedText;
 
+  const inputDisplayValue =
+    mode === 'bijoy52' && inputMethod === 'builtin'
+      ? bijoyState.text + bijoyState.pendingPreKar
+      : effectiveTyped;
+
   const targetGraphemes = useMemo(
     () => splitGraphemes(activeLesson?.drillText || ''),
     [activeLesson],
@@ -110,10 +121,17 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Unidentified' || e.nativeEvent.isComposing) return;
     flashKey(e.key);
 
+    // Let OS Bangla IMEs (Bijoy 52 Bayanno, Avro, Gboard) commit directly without interception.
+    if (e.key.length === 1 && hasBanglaChars(e.key)) {
+      return;
+    }
+
     if (mode === 'bijoy52' && inputMethod === 'builtin') {
-      const res = applyBijoyKey(bijoyState, e.key, e.shiftKey);
+      const normalizedKey = normalizeKeyForBijoy(e.key, e.shiftKey);
+      const res = applyBijoyKey(bijoyState, normalizedKey, e.shiftKey);
       if (res.handled) {
         e.preventDefault();
         setBijoyState(res.state);
@@ -336,49 +354,20 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 <input
                   ref={inputRef}
                   type="text"
-                  value={effectiveTyped}
+                  value={inputDisplayValue}
                   onChange={(e) => {
                     const rawVal = e.target.value;
                     if (mode === 'bijoy52' && inputMethod === 'builtin') {
-                      if (rawVal.length < effectiveTyped.length) {
-                        const res = applyBijoyKey(bijoyState, 'Backspace', false);
-                        setBijoyState(res.state);
-                      } else {
-                        const added = rawVal.slice(-1);
-                        if (added) {
-                          const res = applyBijoyKey(bijoyState, added, added >= 'A' && added <= 'Z');
-                          setBijoyState(res.state);
-                          checkDone(res.state.text);
-                        }
-                      }
+                      const next = applyBijoyDirectChange(bijoyState, inputDisplayValue, rawVal);
+                      setBijoyState(next);
+                      checkDone(next.text);
                       return;
                     }
                     if (mode === 'unicode' && inputMethod === 'builtin') {
-                      if (rawVal.length < effectiveTyped.length) {
-                        if (phoneticBuffer.length > 0) setPhoneticBuffer((p) => p.slice(0, -1));
-                        else {
-                          const arr = Array.from(phoneticCommitted);
-                          arr.pop();
-                          setPhoneticCommitted(arr.join(''));
-                        }
-                      } else {
-                        const added = rawVal.slice(-1);
-                        if (added === ' ') {
-                          const next = phoneticCommitted + transliteratePhoneticWord(phoneticBuffer) + ' ';
-                          setPhoneticCommitted(next);
-                          setPhoneticBuffer('');
-                          checkDone(next);
-                        } else if (/^[a-zA-Z0-9.`^:]$/.test(added)) {
-                          const nextBuf = phoneticBuffer + added;
-                          setPhoneticBuffer(nextBuf);
-                          checkDone(phoneticCommitted + transliteratePhoneticWord(nextBuf));
-                        } else if (added) {
-                          const next = phoneticCommitted + transliteratePhoneticWord(phoneticBuffer) + added;
-                          setPhoneticCommitted(next);
-                          setPhoneticBuffer('');
-                          checkDone(next);
-                        }
-                      }
+                      const next = applyPhoneticDirectChange(phoneticCommitted, phoneticBuffer, inputDisplayValue, rawVal);
+                      setPhoneticCommitted(next.committed);
+                      setPhoneticBuffer(next.buffer);
+                      checkDone(next.committed + transliteratePhoneticWord(next.buffer));
                       return;
                     }
                     const val = normalizeBanglaForCompare(rawVal);
