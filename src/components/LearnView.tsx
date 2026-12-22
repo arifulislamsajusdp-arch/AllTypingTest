@@ -298,7 +298,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
               {/* Drill Display */}
               <div
                 onClick={() => inputRef.current?.focus()}
-                className="relative bg-[#0B0F17] border border-[#1F2A3E] rounded-lg p-5 min-h-[112px] cursor-text focus-within:border-[#F59E0B]/70 transition-colors"
+                className="bg-[#0B0F17] border border-[#1F2A3E] rounded-lg p-5 space-y-4 cursor-text"
               >
                 <div
                   className={[
@@ -336,18 +336,66 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 <input
                   ref={inputRef}
                   type="text"
-                  value={mode !== 'english' && inputMethod === 'builtin' ? '' : typedText}
+                  value={effectiveTyped}
                   onChange={(e) => {
-                    if (mode !== 'english' && inputMethod === 'builtin') return;
-                    const val = normalizeBanglaForCompare(e.target.value);
+                    const rawVal = e.target.value;
+                    if (mode === 'bijoy52' && inputMethod === 'builtin') {
+                      if (rawVal.length < effectiveTyped.length) {
+                        const res = applyBijoyKey(bijoyState, 'Backspace', false);
+                        setBijoyState(res.state);
+                      } else {
+                        const added = rawVal.slice(-1);
+                        if (added) {
+                          const res = applyBijoyKey(bijoyState, added, added >= 'A' && added <= 'Z');
+                          setBijoyState(res.state);
+                          checkDone(res.state.text);
+                        }
+                      }
+                      return;
+                    }
+                    if (mode === 'unicode' && inputMethod === 'builtin') {
+                      if (rawVal.length < effectiveTyped.length) {
+                        if (phoneticBuffer.length > 0) setPhoneticBuffer((p) => p.slice(0, -1));
+                        else {
+                          const arr = Array.from(phoneticCommitted);
+                          arr.pop();
+                          setPhoneticCommitted(arr.join(''));
+                        }
+                      } else {
+                        const added = rawVal.slice(-1);
+                        if (added === ' ') {
+                          const next = phoneticCommitted + transliteratePhoneticWord(phoneticBuffer) + ' ';
+                          setPhoneticCommitted(next);
+                          setPhoneticBuffer('');
+                          checkDone(next);
+                        } else if (/^[a-zA-Z0-9.`^:]$/.test(added)) {
+                          const nextBuf = phoneticBuffer + added;
+                          setPhoneticBuffer(nextBuf);
+                          checkDone(phoneticCommitted + transliteratePhoneticWord(nextBuf));
+                        } else if (added) {
+                          const next = phoneticCommitted + transliteratePhoneticWord(phoneticBuffer) + added;
+                          setPhoneticCommitted(next);
+                          setPhoneticBuffer('');
+                          checkDone(next);
+                        }
+                      }
+                      return;
+                    }
+                    const val = normalizeBanglaForCompare(rawVal);
                     setTypedText(val);
                     checkDone(val);
                   }}
                   onKeyDown={handleKeyDown}
+                  placeholder={t.test.clickToFocus}
                   aria-label="Lesson typing drill input"
                   autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
                   spellCheck={false}
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-text"
+                  className={[
+                    'w-full bg-[#121826] border border-[#2E3D58] focus:border-[#F59E0B] rounded-lg px-4 py-2.5 text-[#E2E8F0] placeholder:text-[#64748B] outline-none transition-colors',
+                    mode === 'english' ? 'font-stage-en text-lg' : 'font-stage-bn text-xl',
+                  ].join(' ')}
                 />
               </div>
 

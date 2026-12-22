@@ -100,6 +100,66 @@ export async function testConnection(): Promise<void> {
   }
 }
 
+export function mapAuthErrorMessage(err: unknown, lang: UiLang): { message: string; showOpenNewTab: boolean } {
+  const bn = lang === 'bn';
+  const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code: unknown }).code) : '';
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+
+  if (code === 'auth/popup-blocked') {
+    return {
+      message: bn
+        ? 'ব্রাউজার Google লগইন পপআপ ব্লক করেছে। পপআপ অনুমতি দিন অথবা নিচের লিংক দিয়ে নতুন ট্যাবে অ্যাপটি খুলে লগইন করুন।'
+        : 'Your browser blocked the Google sign-in popup. Allow popups or open the app in a new tab to sign in.',
+      showOpenNewTab: true,
+    };
+  }
+  if (code === 'auth/unauthorized-domain') {
+    return {
+      message: bn
+        ? `এই ডোমেইন (${host}) Firebase-এ অনুমোদিত নয়। Firebase Console → Authentication → Settings → Authorized domains-এ "${host}" যোগ করুন অথবা নিচের নতুন ট্যাবে খুলুন।`
+        : `This domain (${host}) is not authorized for Google Sign-In yet. Add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`,
+      showOpenNewTab: true,
+    };
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return {
+      message: bn
+        ? 'Firebase Console → Authentication → Sign-in method থেকে Google প্রোভাইডার চালু (Enable) করুন।'
+        : 'Enable Google Sign-In under Firebase Console → Authentication → Sign-in method.',
+      showOpenNewTab: false,
+    };
+  }
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return {
+      message: bn
+        ? 'Google লগইন উইন্ডো বন্ধ করা হয়েছে। লগইন করতে আবার সাইন ইন বাটনে ক্লিক করুন।'
+        : 'Sign-in window was closed. Click Sign In again when ready.',
+      showOpenNewTab: true,
+    };
+  }
+  if (code === 'auth/network-request-failed') {
+    return {
+      message: bn
+        ? 'নেটওয়ার্ক সমস্যার কারণে Google লগইন সম্পন্ন হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।'
+        : 'Network error during Google Sign-In. Check your connection and try again.',
+      showOpenNewTab: false,
+    };
+  }
+  if (code === 'auth/web-storage-unsupported' || code === 'auth/third-party-cookie-blocked') {
+    return {
+      message: bn
+        ? 'প্রিভিউ ফ্রেমে থার্ড-পার্টি কুকি ব্লক থাকায় লগইন হচ্ছে না। নতুন ট্যাবে অ্যাপটি খুলে লগইন করুন।'
+        : 'Cookies are restricted inside this embedded preview. Open the app in a new tab to sign in with Google.',
+      showOpenNewTab: true,
+    };
+  }
+  const fallback = err instanceof Error ? err.message : String(err);
+  return {
+    message: bn ? `লগইন করা যায়নি (${code || fallback})। নতুন ট্যাবে খুলে আবার চেষ্টা করুন।` : `Sign-in failed (${code || fallback}).`,
+    showOpenNewTab: true,
+  };
+}
+
 export async function signInWithGoogle(): Promise<User> {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });

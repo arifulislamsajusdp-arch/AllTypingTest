@@ -102,9 +102,10 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
   const errorCountsRef = useRef<Record<string, number>>({});
   const wpmSeriesRef = useRef<number[]>([]);
   const lastSampleSecRef = useRef<number>(0);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const activeCharRef = useRef<HTMLSpanElement>(null);
   const composingRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
 
   const resetTypingState = useCallback((nextDuration: number) => {
     setTypedText('');
@@ -124,6 +125,10 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
 
   const fetchFreshPassage = useCallback(
     async (targetMode: TypingMode, targetDiff: Difficulty, targetDur: DurationSec) => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       setLoadingPassage(true);
       setPassageError(null);
       resetTypingState(targetDur);
@@ -131,6 +136,7 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
         const res = await fetch('/api/passages/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             mode: targetMode,
             difficulty: targetDiff,
@@ -142,14 +148,18 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
         if (!res.ok) {
           throw new Error(data?.error || t.test.passageError);
         }
+        if (controller.signal.aborted) return;
         setPassage(data as PassageData);
         setRecentTopics((prev) => [data.topicTag, ...prev.filter((x) => x !== data.topicTag)].slice(0, 14));
       } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
         const msg = err instanceof Error ? err.message : t.test.passageError;
         setPassageError(msg);
       } finally {
-        setLoadingPassage(false);
-        requestAnimationFrame(() => inputRef.current?.focus());
+        if (!controller.signal.aborted) {
+          setLoadingPassage(false);
+          requestAnimationFrame(() => inputRef.current?.focus());
+        }
       }
     },
     [recentTopics, resetTypingState, t.test.passageError],
@@ -164,6 +174,34 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
     if (mode === 'bijoy52') setShowKeyboard(true);
     fetchFreshPassage(mode, difficulty, durationSec);
   }, [mode, difficulty, durationSec, fetchFreshPassage]);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  // Auto-focus typing input when user starts pressing printable keys anywhere
+  useEffect(() => {
+    const onWinKeyDown = (e: KeyboardEvent) => {
+      if (finished || loadingPassage || !passage) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const activeEl = document.activeElement;
+      if (activeEl === inputRef.current) return;
+      if (
+        activeEl instanceof HTMLInputElement ||
+        activeEl instanceof HTMLTextAreaElement ||
+        activeEl instanceof HTMLSelectElement
+      ) {
+        return;
+      }
+      if (e.key.length === 1 || e.key === 'Backspace') {
+        inputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onWinKeyDown);
+    return () => window.removeEventListener('keydown', onWinKeyDown);
+  }, [finished, loadingPassage, passage]);
 
   const effectiveTyped = useMemo(() => {
     if (mode === 'bijoy52' && inputMethod === 'builtin') {
@@ -310,9 +348,10 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
     }, 110);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (finished || loadingPassage || !passage) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Unidentified' || e.nativeEvent.isComposing) return;
 
     flashKey(e.key);
 
@@ -375,10 +414,67 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
     }
   };
 
-  const handleDirectChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+  const handleDirectChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (finished || loadingPassage || !passage) return;
-    if (mode !== 'english' && inputMethod === 'builtin') return;
-    const val = normalizeBanglaForCompare(e.target.value);
+    if (composingRef.current) {
+      setTypedText(e.target.value);
+      return;
+    }
+
+    const rawVal = e.target.value;
+
+    // Mobile virtual keyboard fallback for built-in Bijoy 52 / Phonetic Unicode
+    if (mode === 'bijoy52' && inputMethod === 'builtin') {
+      const prevLen = effectiveTyped.length;
+      if (rawVal.length < prevLen) {
+        const res = applyBijoyKey(bijoyState, 'Backspace', false);
+        setBijoyState(res.state);
+      } else {
+        const added = rawVal.slice(-1);
+        if (added) {
+          markStarted();
+          const isUpper = added >= 'A' && added <= 'Z';
+          const res = applyBijoyKey(bijoyState, added, isUpper);
+          setBijoyState(res.state);
+          trackMismatch(res.state.text);
+        }
+      }
+      return;
+    }
+
+    if (mode === 'unicode' && inputMethod === 'builtin') {
+      if (rawVal.length < effectiveTyped.length) {
+        if (phoneticBuffer.length > 0) setPhoneticBuffer((p) => p.slice(0, -1));
+        else {
+          const arr = Array.from(phoneticCommitted);
+          arr.pop();
+          setPhoneticCommitted(arr.join(''));
+        }
+      } else {
+        const added = rawVal.slice(-1);
+        if (added) {
+          markStarted();
+          if (added === ' ') {
+            const nextCommitted = phoneticCommitted + transliteratePhoneticWord(phoneticBuffer) + ' ';
+            setPhoneticCommitted(nextCommitted);
+            setPhoneticBuffer('');
+            trackMismatch(nextCommitted);
+          } else if (/^[a-zA-Z0-9.`^:]$/.test(added)) {
+            const nextBuf = phoneticBuffer + added;
+            setPhoneticBuffer(nextBuf);
+            trackMismatch(phoneticCommitted + transliteratePhoneticWord(nextBuf));
+          } else {
+            const nextCommitted = phoneticCommitted + transliteratePhoneticWord(phoneticBuffer) + added;
+            setPhoneticCommitted(nextCommitted);
+            setPhoneticBuffer('');
+            trackMismatch(nextCommitted);
+          }
+        }
+      }
+      return;
+    }
+
+    const val = normalizeBanglaForCompare(rawVal);
     if (!startedAt && val.length > 0) {
       markStarted();
     }
@@ -689,30 +785,38 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
             </div>
           )}
 
-          {/* Hidden input surface supporting native IME composition cleanly */}
-          <textarea
-            ref={inputRef}
-            value={mode !== 'english' && inputMethod === 'builtin' ? '' : typedText}
-            onChange={handleDirectChange}
-            onKeyDown={handleKeyDown}
-            onCompositionStart={() => { composingRef.current = true; }}
-            onCompositionEnd={(e) => {
-              composingRef.current = false;
-              if (mode !== 'english' && inputMethod === 'system') {
-                const val = normalizeBanglaForCompare(e.currentTarget.value);
-                setTypedText(val);
-                markStarted();
-              }
-            }}
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
-            aria-label="Typing input field"
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            className="absolute inset-0 w-full h-full opacity-0 cursor-text resize-none"
-          />
+          {/* Sleek always-visible interactive typing input bar */}
+          <div className="mt-6 pt-4 border-t border-[#1F2A3E]">
+            <input
+              ref={inputRef}
+              type="text"
+              value={effectiveTyped}
+              onChange={handleDirectChange}
+              onKeyDown={handleKeyDown}
+              onCompositionStart={() => { composingRef.current = true; }}
+              onCompositionEnd={(e) => {
+                composingRef.current = false;
+                if (mode === 'english' || inputMethod === 'system') {
+                  const val = normalizeBanglaForCompare(e.currentTarget.value);
+                  setTypedText(val);
+                  if (val.length > 0) markStarted();
+                }
+              }}
+              onFocus={() => setIsFocused(true)}
+              onBlur={() => setIsFocused(false)}
+              placeholder={t.test.clickToFocus}
+              aria-label="Typing input field"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              disabled={loadingPassage || Boolean(passageError) || !passage}
+              className={[
+                'w-full bg-[#0B0F17] border border-[#2E3D58] focus:border-[#F59E0B] rounded-lg px-4 py-3 text-[#E2E8F0] placeholder:text-[#64748B] outline-none transition-colors',
+                mode === 'english' ? 'font-stage-en text-lg' : 'font-stage-bn text-xl',
+              ].join(' ')}
+            />
+          </div>
         </div>
       ) : result ? (
         /* Completion Summary Card */

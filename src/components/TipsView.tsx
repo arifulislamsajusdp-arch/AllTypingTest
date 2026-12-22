@@ -217,7 +217,7 @@ export const TipsView: React.FC<TipsViewProps> = ({
           </div>
           <div
             onClick={() => drillInputRef.current?.focus()}
-            className="relative bg-[#0B0F17] border border-[#1F2A3E] rounded-lg p-4 cursor-text"
+            className="bg-[#0B0F17] border border-[#1F2A3E] rounded-lg p-4 space-y-3 cursor-text"
           >
             <div
               className={[
@@ -252,12 +252,48 @@ export const TipsView: React.FC<TipsViewProps> = ({
             <input
               ref={drillInputRef}
               type="text"
-              value={mode === 'english' ? drillTyped : ''}
+              value={effectiveDrill}
               onChange={(e) => {
-                if (mode === 'english') setDrillTyped(normalizeBanglaForCompare(e.target.value));
+                const rawVal = e.target.value;
+                if (mode === 'bijoy52') {
+                  if (rawVal.length < effectiveDrill.length) {
+                    const res = applyBijoyKey(bijoyState, 'Backspace', false);
+                    setBijoyState(res.state);
+                  } else {
+                    const added = rawVal.slice(-1);
+                    if (added) {
+                      const res = applyBijoyKey(bijoyState, added, added >= 'A' && added <= 'Z');
+                      setBijoyState(res.state);
+                    }
+                  }
+                  return;
+                }
+                if (mode === 'unicode') {
+                  if (rawVal.length < effectiveDrill.length) {
+                    if (phoneticBuffer.length > 0) setPhoneticBuffer((p) => p.slice(0, -1));
+                    else {
+                      const arr = Array.from(phoneticCommitted);
+                      arr.pop();
+                      setPhoneticCommitted(arr.join(''));
+                    }
+                  } else {
+                    const added = rawVal.slice(-1);
+                    if (added === ' ') {
+                      setPhoneticCommitted((p) => p + transliteratePhoneticWord(phoneticBuffer) + ' ');
+                      setPhoneticBuffer('');
+                    } else if (/^[a-zA-Z0-9.`^:]$/.test(added)) {
+                      setPhoneticBuffer((p) => p + added);
+                    } else if (added) {
+                      setPhoneticCommitted((p) => p + transliteratePhoneticWord(phoneticBuffer) + added);
+                      setPhoneticBuffer('');
+                    }
+                  }
+                  return;
+                }
+                setDrillTyped(normalizeBanglaForCompare(rawVal));
               }}
               onKeyDown={(e) => {
-                if (e.metaKey || e.ctrlKey || e.altKey) return;
+                if (e.metaKey || e.ctrlKey || e.altKey || e.key === 'Unidentified' || e.nativeEvent.isComposing) return;
                 if (mode === 'bijoy52') {
                   const res = applyBijoyKey(bijoyState, e.key, e.shiftKey);
                   if (res.handled) {
@@ -287,7 +323,15 @@ export const TipsView: React.FC<TipsViewProps> = ({
                   }
                 }
               }}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-text"
+              placeholder={t.test.clickToFocus}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              className={[
+                'w-full bg-[#121826] border border-[#2E3D58] focus:border-[#F59E0B] rounded-lg px-3.5 py-2 text-[#E2E8F0] placeholder:text-[#64748B] outline-none transition-colors',
+                mode === 'english' ? 'font-stage-en text-base' : 'font-stage-bn text-lg',
+              ].join(' ')}
               aria-label="Quick drill typing input"
             />
           </div>

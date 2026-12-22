@@ -8,6 +8,10 @@ import { createServer as createViteServer } from 'vite';
 
 const app = express();
 app.use(express.json({ limit: '256kb' }));
+app.use((_req, res, next) => {
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  next();
+});
 
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
@@ -195,38 +199,43 @@ app.post('/api/passages/generate', async (req, res) => {
       'Return pure JSON matching the schema. The "text" field must be a single continuous paragraph with single spaces between words and no markdown or line breaks.',
     ].join('\n');
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input: prompt,
-      system_instruction:
-        'You are a precision typing-test passage author for English and Bangla (Bijoy 52 and Unicode). Strictly obey difficulty rules, script purity, punctuation requirements, and word count targets. Output valid JSON only.',
-      generation_config: {
-        thinking_level: 'low',
-      },
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: {
-          type: 'object',
-          properties: {
-            title: {
-              type: 'string',
-              description: 'Short 2 to 5 word title in the same language as the passage.',
-            },
-            text: {
-              type: 'string',
-              description: 'Single continuous paragraph meeting the exact word count and difficulty constraints.',
-            },
-            topicTag: {
-              type: 'string',
-              description: 'Brief topic label matching the prompt.',
-            },
-          },
-          required: ['title', 'text', 'topicTag'],
+    const interaction = await Promise.race([
+      ai.interactions.create({
+        model: 'gemini-helium',
+        input: prompt,
+        system_instruction:
+          'You are a precision typing-test passage author for English and Bangla (Bijoy 52 and Unicode). Strictly obey difficulty rules, script purity, punctuation requirements, and word count targets. Output valid JSON only.',
+        generation_config: {
+          thinking_level: 'minimal',
         },
-      },
-    });
+        store: false,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              title: {
+                type: 'string',
+                description: 'Short 2 to 5 word title in the same language as the passage.',
+              },
+              text: {
+                type: 'string',
+                description: 'Single continuous paragraph meeting the exact word count and difficulty constraints.',
+              },
+              topicTag: {
+                type: 'string',
+                description: 'Brief topic label matching the prompt.',
+              },
+            },
+            required: ['title', 'text', 'topicTag'],
+          },
+        },
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Passage generation timed out. Please retry.')), 20000),
+      ),
+    ]);
 
     const parsed = JSON.parse(extractJsonText(interaction.output_text));
     const cleanText = sanitizeText(String(parsed.text || ''));
@@ -286,40 +295,45 @@ app.post('/api/tips/refresh', async (req, res) => {
       'Each tip must include a short concrete practice drillText (4 to 8 words) that the user can immediately click to practice right inside the studio.',
     ].join('\n');
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input: prompt,
-      system_instruction:
-        'You are an expert touch-typing coach specializing in English, Bijoy 52, and Bangla Unicode ergonomics, accuracy drills, and WPM progression. Provide concise, specific, actionable advice with zero fluff.',
-      generation_config: {
-        thinking_level: 'low',
-      },
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: {
-          type: 'object',
-          properties: {
-            tips: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  title: { type: 'string', description: 'Concise actionable tip heading.' },
-                  category: { type: 'string', description: 'Short area label like Rhythm, Accuracy, Posture, Conjuncts, Numbers.' },
-                  advice: { type: 'string', description: '2 concise practical sentences explaining the technique and why it boosts speed.' },
-                  drillText: { type: 'string', description: 'Short 4-8 word practice line matching the selected typing mode.' },
-                  targetMetric: { type: 'string', description: 'Short expected focus metric like +5 WPM or 98% Accuracy.' },
+    const interaction = await Promise.race([
+      ai.interactions.create({
+        model: 'gemini-helium',
+        input: prompt,
+        system_instruction:
+          'You are an expert touch-typing coach specializing in English, Bijoy 52, and Bangla Unicode ergonomics, accuracy drills, and WPM progression. Provide concise, specific, actionable advice with zero fluff.',
+        generation_config: {
+          thinking_level: 'minimal',
+        },
+        store: false,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              tips: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    title: { type: 'string', description: 'Concise actionable tip heading.' },
+                    category: { type: 'string', description: 'Short area label like Rhythm, Accuracy, Posture, Conjuncts, Numbers.' },
+                    advice: { type: 'string', description: '2 concise practical sentences explaining the technique and why it boosts speed.' },
+                    drillText: { type: 'string', description: 'Short 4-8 word practice line matching the selected typing mode.' },
+                    targetMetric: { type: 'string', description: 'Short expected focus metric like +5 WPM or 98% Accuracy.' },
+                  },
+                  required: ['title', 'category', 'advice', 'drillText', 'targetMetric'],
                 },
-                required: ['title', 'category', 'advice', 'drillText', 'targetMetric'],
               },
             },
+            required: ['tips'],
           },
-          required: ['tips'],
         },
-      },
-    });
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Tip generation timed out. Please retry.')), 20000),
+      ),
+    ]);
 
     const parsed = JSON.parse(extractJsonText(interaction.output_text));
     const tips = Array.isArray(parsed.tips) ? parsed.tips.slice(0, 4).map((t: Record<string, unknown>, idx: number) => ({

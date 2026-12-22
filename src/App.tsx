@@ -5,6 +5,7 @@ import {
   auth,
   ensureUserProfile,
   fetchPersonalSessions,
+  mapAuthErrorMessage,
   markLessonCompleted,
   recordCompletedTest,
   signInWithGoogle,
@@ -40,7 +41,7 @@ function AppShell() {
   const [personalSessions, setPersonalSessions] = useState<SessionRecord[]>([]);
   const [loadingPersonal, setLoadingPersonal] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<{ message: string; showOpenNewTab: boolean } | null>(null);
 
   const t = copy(uiLang);
 
@@ -56,6 +57,7 @@ function AppShell() {
       setAuthReady(true);
       if (nextUser) {
         try {
+          setAuthError(null);
           const prof = await ensureUserProfile(nextUser);
           setProfile(prof);
           setUiLang(prof.uiLang || 'bn');
@@ -66,6 +68,10 @@ function AppShell() {
           setPersonalSessions(sessions);
         } catch (err) {
           console.error('Failed to hydrate user data:', err);
+          setAuthError({
+            message: err instanceof Error ? err.message : 'Could not load your profile from cloud storage.',
+            showOpenNewTab: false,
+          });
         } finally {
           setLoadingPersonal(false);
         }
@@ -84,13 +90,14 @@ function AppShell() {
       await signInWithGoogle();
     } catch (err) {
       console.error('Sign in failed:', err);
-      setAuthError(err instanceof Error ? err.message : 'Sign-in cancelled.');
+      setAuthError(mapAuthErrorMessage(err, uiLang));
     } finally {
       setSigningIn(false);
     }
-  }, []);
+  }, [uiLang]);
 
   const handleSignOut = useCallback(async () => {
+    setAuthError(null);
     await signOutUser();
   }, []);
 
@@ -157,6 +164,8 @@ function AppShell() {
     { id: 'tips', label: t.nav.tips },
   ];
 
+  const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
+
   return (
     <div className={`min-h-screen bg-[#0B0F17] text-[#E2E8F0] flex flex-col ${uiLang === 'bn' ? 'font-bangla' : ''}`}>
       {/* Clean 3-zone Top Bar Contract */}
@@ -210,9 +219,12 @@ function AppShell() {
                   />
                 ) : (
                   <span className="w-5 h-5 rounded-full bg-[#1D2840] text-[#FDE68A] flex items-center justify-center text-[10px] font-semibold">
-                    {(user.displayName || 'U').slice(0, 1).toUpperCase()}
+                    {(user.displayName || user.email || 'U').slice(0, 1).toUpperCase()}
                   </span>
                 )}
+                <span className="hidden sm:inline max-w-[110px] truncate">
+                  {user.displayName?.split(' ')[0] || user.email?.split('@')[0] || 'User'}
+                </span>
                 <LogOut className="w-3.5 h-3.5 text-[#94A3B8]" />
               </button>
             ) : (
@@ -232,8 +244,27 @@ function AppShell() {
       {/* Main Content */}
       <main className="flex-1 max-w-[1160px] w-full mx-auto px-5 py-7 sm:py-9">
         {authError && (
-          <div className="mb-4 text-xs text-[#F43F5E] bg-[#121826] border border-[#F43F5E]/40 rounded-lg px-4 py-2.5">
-            {authError}
+          <div className="mb-5 text-sm text-[#FECDD3] bg-[#121826] border border-[#F43F5E]/50 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <span className="flex-1 min-w-[220px] leading-relaxed">{authError.message}</span>
+            <div className="flex items-center gap-3 shrink-0">
+              {authError.showOpenNewTab && currentUrl && (
+                <a
+                  href={currentUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-lg bg-[#F59E0B] text-[#0B0F17] text-xs font-semibold hover:bg-[#FBBF24] transition-colors whitespace-nowrap"
+                >
+                  {t.test.openNewTab}
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => setAuthError(null)}
+                className="text-xs text-[#94A3B8] hover:text-[#E2E8F0] whitespace-nowrap"
+              >
+                {t.test.dismiss}
+              </button>
+            </div>
           </div>
         )}
 
