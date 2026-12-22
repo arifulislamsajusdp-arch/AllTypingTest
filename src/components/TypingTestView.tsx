@@ -64,6 +64,105 @@ interface TypingTestViewProps {
   onClearPendingDrill?: () => void;
 }
 
+const STARTER_PASSAGES: Record<TypingMode, Record<Difficulty, PassageData>> = {
+  english: {
+    easy: {
+      title: 'Calm Morning Practice',
+      text: 'good morning and welcome to your typing practice. keep your fingers relaxed on the home row and type with a steady gentle pace. accuracy always comes before speed when learning a new rhythm. breathe evenly and let each word flow naturally across the screen.',
+      topicTag: 'starter-en-easy',
+      wordCount: 44,
+      passageHash: 'starter-en-easy',
+      mode: 'english',
+      difficulty: 'easy',
+      durationSec: 60,
+    },
+    medium: {
+      title: 'Building Daily Typing Rhythm',
+      text: 'Consistent practice turns hesitant keystrokes into effortless muscle memory. When you look steadily at the passage instead of glancing down at the keyboard, both your accuracy and confidence climb together. Start every morning with a calm minute of focused typing, keeping your wrists level and shoulders relaxed.',
+      topicTag: 'starter-en-medium',
+      wordCount: 47,
+      passageHash: 'starter-en-medium',
+      mode: 'english',
+      difficulty: 'medium',
+      durationSec: 60,
+    },
+    hard: {
+      title: 'Precision Benchmark (2026-Q4)',
+      text: 'Report #408 (ISO-9001): Total accuracy reached 97.4%, up from 91.2% in 2025! At 09:45 AM, the CEO confirmed $12,450.00 in Q4 upgrades — including: (a) low-latency switches; (b) ergonomic wrist-rests; and (c) UNESCO-certified bilingual guides.',
+      topicTag: 'starter-en-hard',
+      wordCount: 36,
+      passageHash: 'starter-en-hard',
+      mode: 'english',
+      difficulty: 'hard',
+      durationSec: 60,
+    },
+  },
+  bijoy52: {
+    easy: {
+      title: 'সহজ বাংলা অনুশীলন',
+      text: 'আমার সোনার বাংলা। সকালের রোদ আজ খুব মিষ্টি। আমরা প্রতিদিন মন দিয়ে বাংলা টাইপ শিখি। ধীরে ও নির্ভুলভাবে লিখলে গতি আপনা আপনি বাড়বে।',
+      topicTag: 'starter-bn-easy',
+      wordCount: 22,
+      passageHash: 'starter-bn-easy',
+      mode: 'bijoy52',
+      difficulty: 'easy',
+      durationSec: 60,
+    },
+    medium: {
+      title: 'নিয়মিত বাংলা টাইপিং অনুশীলন',
+      text: 'বিজয় ৫২ কিবোর্ডে দক্ষ হতে হলে প্রতিদিন অন্তত দশ মিনিট ধৈর্য ধরে অনুশীলন করা জরুরি। সঠিক আঙুল ব্যবহার করলে ও কিবোর্ডের দিকে না তাকালে দ্রুতই আপনার গতি এবং নির্ভুলতা উল্লেখযোগ্যভাবে বৃদ্ধি পাবে।',
+      topicTag: 'starter-bn-medium',
+      wordCount: 32,
+      passageHash: 'starter-bn-medium',
+      mode: 'bijoy52',
+      difficulty: 'medium',
+      durationSec: 60,
+    },
+    hard: {
+      title: 'উচ্চতর দক্ষতা যাচাই (২০২৬)',
+      text: 'প্রতিবেদন-২০২৬: দাপ্তরিক কাজে সঠিকতা ৯৮.৫% নিশ্চিত করা আবশ্যক। সকাল ১০:৩০ ঘটিকায় শিক্ষা, বিজ্ঞান ও প্রযুক্তির সমন্বিত অগ্রযাত্রা নিয়ে (কর্মক্ষেত্রে দায়িত্বশীলতা ও দক্ষতা) আলোচনা অনুষ্ঠিত হয়েছে; লক্ষ্যমাত্রা পূরণে সময়ানুবর্তিতা অপরিহার্য।',
+      topicTag: 'starter-bn-hard',
+      wordCount: 30,
+      passageHash: 'starter-bn-hard',
+      mode: 'bijoy52',
+      difficulty: 'hard',
+      durationSec: 60,
+    },
+  },
+  unicode: {
+    easy: {
+      title: 'সহজ ইউনিকোড অনুশীলন',
+      text: 'আমি বাংলা লিখি। আকাশ আজ নীল ও সুন্দর। প্রতিদিন একটু একটু অনুশীলন করলে হাত অনেক দ্রুত ও সহজ হয়ে যাবে।',
+      topicTag: 'starter-uc-easy',
+      wordCount: 20,
+      passageHash: 'starter-uc-easy',
+      mode: 'unicode',
+      difficulty: 'easy',
+      durationSec: 60,
+    },
+    medium: {
+      title: 'বাংলা ইউনিকোড গতির চর্চা',
+      text: 'বাংলা ইউনিকোড টাইপিং এখন শিক্ষা, অফিস ও অনলাইন লেখার অন্যতম গুরুত্বপূর্ণ দক্ষতা। নিয়মিত ফোনেটিক বা বিজয় পদ্ধতিতে চর্চা করলে বানান শুদ্ধ থাকে এবং মনের ভাব দ্রুত প্রকাশ করা সম্ভব হয়।',
+      topicTag: 'starter-uc-medium',
+      wordCount: 30,
+      passageHash: 'starter-uc-medium',
+      mode: 'unicode',
+      difficulty: 'medium',
+      durationSec: 60,
+    },
+    hard: {
+      title: 'বিশ্লেষণধর্মী ইউনিকোড পরীক্ষা (২০২৬)',
+      text: 'তথ্যসূত্র ২০২৬ (পর্ব-৪): জটিল যুক্তবর্ণ যেমন শিক্ষা, বিজ্ঞান, স্বাধীনতা, দায়িত্ব ও দক্ষতার সঠিক প্রয়োগ জরুরি। জরিপে দেখা গেছে ৯৬.২% ক্ষেত্রে নিয়মিত অনুশীলনই গতি ৫০+ শব্দ/মিনিটে পৌঁছে দেয়!',
+      topicTag: 'starter-uc-hard',
+      wordCount: 28,
+      passageHash: 'starter-uc-hard',
+      mode: 'unicode',
+      difficulty: 'hard',
+      durationSec: 60,
+    },
+  },
+};
+
 export const TypingTestView: React.FC<TypingTestViewProps> = ({
   uiLang,
   onToggleLang,
@@ -78,7 +177,7 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
   const t = copy(uiLang);
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [durationSec, setDurationSec] = useState<DurationSec>(60);
-  const [passage, setPassage] = useState<PassageData | null>(null);
+  const [passage, setPassage] = useState<PassageData>(() => STARTER_PASSAGES[mode].medium);
   const [loadingPassage, setLoadingPassage] = useState(false);
   const [passageError, setPassageError] = useState<string | null>(null);
   const [recentTopics, setRecentTopics] = useState<string[]>([]);
@@ -123,15 +222,28 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
     lastSampleSecRef.current = 0;
   }, []);
 
+  const startedAtRef = useRef<number | null>(null);
+  useEffect(() => {
+    startedAtRef.current = startedAt;
+  }, [startedAt]);
+
   const fetchFreshPassage = useCallback(
-    async (targetMode: TypingMode, targetDiff: Difficulty, targetDur: DurationSec) => {
+    async (
+      targetMode: TypingMode,
+      targetDiff: Difficulty,
+      targetDur: DurationSec,
+      options?: { keepCurrentWhileLoading?: boolean },
+    ) => {
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
 
       setLoadingPassage(true);
       setPassageError(null);
-      resetTypingState(targetDur);
+      if (!options?.keepCurrentWhileLoading) {
+        setPassage(STARTER_PASSAGES[targetMode][targetDiff]);
+        resetTypingState(targetDur);
+      }
       try {
         const res = await fetch('/api/passages/generate', {
           method: 'POST',
@@ -149,7 +261,13 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
           throw new Error(data?.error || t.test.passageError);
         }
         if (controller.signal.aborted) return;
-        setPassage(data as PassageData);
+        // Swap seamlessly unless the user already started typing on the starter passage
+        if (!options?.keepCurrentWhileLoading || startedAtRef.current === null) {
+          setPassage(data as PassageData);
+          if (!options?.keepCurrentWhileLoading) {
+            resetTypingState(targetDur);
+          }
+        }
         setRecentTopics((prev) => [data.topicTag, ...prev.filter((x) => x !== data.topicTag)].slice(0, 14));
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -158,7 +276,6 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
       } finally {
         if (!controller.signal.aborted) {
           setLoadingPassage(false);
-          requestAnimationFrame(() => inputRef.current?.focus());
         }
       }
     },
@@ -172,8 +289,11 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
     if (lastConfigRef.current === key) return;
     lastConfigRef.current = key;
     if (mode === 'bijoy52') setShowKeyboard(true);
-    fetchFreshPassage(mode, difficulty, durationSec);
-  }, [mode, difficulty, durationSec, fetchFreshPassage]);
+    setPassage(STARTER_PASSAGES[mode][difficulty]);
+    resetTypingState(durationSec);
+    requestAnimationFrame(() => inputRef.current?.focus());
+    fetchFreshPassage(mode, difficulty, durationSec, { keepCurrentWhileLoading: true });
+  }, [mode, difficulty, durationSec, fetchFreshPassage, resetTypingState]);
 
   useEffect(() => {
     return () => {
@@ -212,6 +332,11 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
     }
     return typedText;
   }, [mode, inputMethod, bijoyState.text, phoneticCommitted, phoneticBuffer, typedText]);
+
+  const inputDisplayValue =
+    mode === 'bijoy52' && inputMethod === 'builtin'
+      ? bijoyState.text + bijoyState.pendingPreKar
+      : effectiveTyped;
 
   const targetGraphemes = useMemo(
     () => (passage ? splitGraphemes(passage.text) : []),
@@ -349,7 +474,7 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (finished || loadingPassage || !passage) return;
+    if (finished) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Unidentified' || e.nativeEvent.isComposing) return;
 
@@ -358,6 +483,11 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
     if (e.key === 'Tab') {
       e.preventDefault();
       fetchFreshPassage(mode, difficulty, durationSec);
+      return;
+    }
+
+    // Never intercept native Bangla Unicode characters typed via OS IME (Bijoy/Avro/Gboard)
+    if (e.key.length === 1 && /[\u0980-\u09FF]/.test(e.key)) {
       return;
     }
 
@@ -415,7 +545,7 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
   };
 
   const handleDirectChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (finished || loadingPassage || !passage) return;
+    if (finished) return;
     if (composingRef.current) {
       setTypedText(e.target.value);
       return;
@@ -690,15 +820,34 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
 
       {/* Main Typing Stage */}
       {!finished ? (
-        <div
-          onClick={() => inputRef.current?.focus()}
-          className={[
-            'relative bg-[#121826] border rounded-xl p-6 sm:p-8 min-h-[240px] max-h-[340px] overflow-y-auto cursor-text transition-colors',
-            isFocused ? 'border-[#F59E0B]/60' : 'border-[#1F2A3E]',
-          ].join(' ')}
-        >
-          {/* Quiet metadata line above passage */}
-          {passage && !loadingPassage && !passageError && (
+        <div className="space-y-3">
+          {/* Notice if background AI passage request failed */}
+          {passageError && (
+            <div className="bg-[#121826] border border-[#F43F5E]/40 rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2 text-[#FECDD3]">
+                <AlertCircle className="w-4 h-4 text-[#F43F5E] shrink-0" />
+                <span>{t.test.passageError} {passageError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => fetchFreshPassage(mode, difficulty, durationSec)}
+                className="inline-flex items-center gap-1.5 text-[#F59E0B] font-semibold hover:underline whitespace-nowrap"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                {t.test.retry}
+              </button>
+            </div>
+          )}
+
+          {/* Scrollable Passage Display */}
+          <div
+            onClick={() => inputRef.current?.focus()}
+            className={[
+              'bg-[#121826] border rounded-xl p-6 sm:p-8 min-h-[190px] max-h-[270px] overflow-y-auto cursor-text transition-colors',
+              isFocused ? 'border-[#F59E0B]/60' : 'border-[#1F2A3E]',
+            ].join(' ')}
+          >
+            {/* Quiet metadata line above passage */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-[#1F2A3E] text-xs text-[#94A3B8]">
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <span className="font-medium text-[#CBD5E1] truncate">{passage.title}</span>
@@ -708,6 +857,15 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
                 <span className="tabular-nums">
                   {uiLang === 'bn' ? `${toBnDigits(passage.wordCount)} শব্দ` : `${passage.wordCount} words`}
                 </span>
+                {loadingPassage && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1.5 text-[#FDE68A]">
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      {t.test.loadingPassage}
+                    </span>
+                  </>
+                )}
               </div>
               {mode === 'bijoy52' && inputMethod === 'builtin' && bijoyState.pendingPreKar && (
                 <div className="text-[#FDE68A] font-bangla text-sm">
@@ -720,31 +878,7 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
                 </div>
               )}
             </div>
-          )}
 
-          {loadingPassage ? (
-            <div className="flex flex-col items-center justify-center py-14 gap-3 text-[#94A3B8]">
-              <Loader2 className="w-6 h-6 animate-spin text-[#F59E0B]" />
-              <p className="text-sm">{t.test.loadingPassage}</p>
-            </div>
-          ) : passageError ? (
-            <div className="flex flex-col items-center justify-center py-12 gap-3 text-center">
-              <AlertCircle className="w-6 h-6 text-[#F43F5E]" />
-              <p className="text-sm text-[#E2E8F0]">{t.test.passageError}</p>
-              <p className="text-xs text-[#94A3B8] max-w-md">{passageError}</p>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  fetchFreshPassage(mode, difficulty, durationSec);
-                }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#F59E0B] text-[#0B0F17] hover:bg-[#FBBF24] transition-colors"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                {t.test.retry}
-              </button>
-            </div>
-          ) : (
             <div
               className={[
                 'select-none break-words whitespace-pre-wrap',
@@ -783,14 +917,19 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
                 );
               })}
             </div>
-          )}
+          </div>
 
-          {/* Sleek always-visible interactive typing input bar */}
-          <div className="mt-6 pt-4 border-t border-[#1F2A3E]">
+          {/* Always-visible, always-enabled typing box pinned right beneath the passage */}
+          <div className="bg-[#121826] border border-[#1F2A3E] rounded-xl p-3 space-y-1.5">
+            <label htmlFor="lipitype-main-input" className="block text-xs text-[#94A3B8] px-1">
+              {uiLang === 'bn' ? 'এখানে টাইপ করুন' : 'Type here'}
+            </label>
             <input
+              id="lipitype-main-input"
               ref={inputRef}
               type="text"
-              value={effectiveTyped}
+              autoFocus
+              value={inputDisplayValue}
               onChange={handleDirectChange}
               onKeyDown={handleKeyDown}
               onCompositionStart={() => { composingRef.current = true; }}
@@ -810,9 +949,8 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
               autoCorrect="off"
               autoCapitalize="off"
               spellCheck={false}
-              disabled={loadingPassage || Boolean(passageError) || !passage}
               className={[
-                'w-full bg-[#0B0F17] border border-[#2E3D58] focus:border-[#F59E0B] rounded-lg px-4 py-3 text-[#E2E8F0] placeholder:text-[#64748B] outline-none transition-colors',
+                'w-full bg-[#0B0F17] border-2 border-[#2E3D58] focus:border-[#F59E0B] rounded-lg px-4 py-3 text-[#E2E8F0] placeholder:text-[#64748B] outline-none transition-colors',
                 mode === 'english' ? 'font-stage-en text-lg' : 'font-stage-bn text-xl',
               ].join(' ')}
             />
