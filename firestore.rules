@@ -55,6 +55,15 @@ service cloud.firestore {
         && m.unicode is number && m.unicode >= 0 && m.unicode <= 300;
     }
 
+    function isValidGameScoreMap(m) {
+      return m is map
+        && m.keys().hasAll(['english', 'bijoy52', 'unicode'])
+        && m.keys().hasOnly(['english', 'bijoy52', 'unicode'])
+        && m.english is number && m.english >= 0 && m.english <= 1000000
+        && m.bijoy52 is number && m.bijoy52 >= 0 && m.bijoy52 <= 1000000
+        && m.unicode is number && m.unicode >= 0 && m.unicode <= 1000000;
+    }
+
     function isValidOptionalString(val, maxLen) {
       return val is string && val.size() <= maxLen;
     }
@@ -83,6 +92,16 @@ service cloud.firestore {
           'completedLessons',
           'bestWpm',
           'totalTests',
+          'theme',
+          'soundProfile',
+          'dailyGoalMinutes',
+          'currentStreak',
+          'longestStreak',
+          'lastPracticeDate',
+          'todayMinutes',
+          'xp',
+          'earnedBadges',
+          'gameBestScore',
           'createdAt',
           'updatedAt'
         ])
@@ -98,6 +117,20 @@ service cloud.firestore {
         && (data.completedLessons.size() == 0 || (data.completedLessons[0] is string && data.completedLessons[0].size() <= 64))
         && isValidBestWpmMap(data.bestWpm)
         && data.totalTests is number && data.totalTests >= 0 && data.totalTests <= 100000
+        && (!('theme' in data) || (data.theme is string && data.theme in ['midnight', 'light', 'forest', 'ocean']))
+        && (!('soundProfile' in data) || (data.soundProfile is string && data.soundProfile in ['off', 'mechanical', 'soft', 'typewriter']))
+        && (!('dailyGoalMinutes' in data) || (data.dailyGoalMinutes is number && data.dailyGoalMinutes >= 5 && data.dailyGoalMinutes <= 120))
+        && (!('currentStreak' in data) || (data.currentStreak is number && data.currentStreak >= 0 && data.currentStreak <= 5000))
+        && (!('longestStreak' in data) || (data.longestStreak is number && data.longestStreak >= 0 && data.longestStreak <= 5000))
+        && (!('lastPracticeDate' in data) || isValidOptionalString(data.lastPracticeDate, 16))
+        && (!('todayMinutes' in data) || (data.todayMinutes is number && data.todayMinutes >= 0 && data.todayMinutes <= 1440))
+        && (!('xp' in data) || (data.xp is number && data.xp >= 0 && data.xp <= 10000000))
+        && (!('earnedBadges' in data) || (
+          data.earnedBadges is list
+          && data.earnedBadges.size() <= 30
+          && (data.earnedBadges.size() == 0 || (data.earnedBadges[0] is string && data.earnedBadges[0].size() <= 40))
+        ))
+        && (!('gameBestScore' in data) || isValidGameScoreMap(data.gameBestScore))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -145,13 +178,13 @@ service cloud.firestore {
         && isValidMode(data.mode)
         && isValidInputMethod(data.inputMethod)
         && isValidDifficulty(data.difficulty)
-        && data.durationSec is number && data.durationSec >= 15 && data.durationSec <= 600
+        && data.durationSec is number && data.durationSec >= 15 && data.durationSec <= 900
         && data.wpm is number && data.wpm >= 0 && data.wpm <= 300
         && data.rawWpm is number && data.rawWpm >= 0 && data.rawWpm <= 350
         && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100
-        && data.correctChars is number && data.correctChars >= 0 && data.correctChars <= 20000
-        && data.errorChars is number && data.errorChars >= 0 && data.errorChars <= 20000
-        && data.totalChars is number && data.totalChars >= 0 && data.totalChars <= 40000
+        && data.correctChars is number && data.correctChars >= 0 && data.correctChars <= 25000
+        && data.errorChars is number && data.errorChars >= 0 && data.errorChars <= 25000
+        && data.totalChars is number && data.totalChars >= 0 && data.totalChars <= 50000
         && data.weakKeys is list
         && data.weakKeys.size() <= 10
         && (data.weakKeys.size() == 0 || (data.weakKeys[0] is string && data.weakKeys[0].size() <= 16))
@@ -193,11 +226,57 @@ service cloud.firestore {
         && (!('photoURL' in data) || isValidOptionalString(data.photoURL, 400))
         && isValidMode(data.mode)
         && isValidDifficulty(data.difficulty)
-        && data.durationSec is number && data.durationSec >= 15 && data.durationSec <= 600
+        && data.durationSec is number && data.durationSec >= 15 && data.durationSec <= 900
         && data.wpm is number && data.wpm >= 0 && data.wpm <= 300
         && data.rawWpm is number && data.rawWpm >= 0 && data.rawWpm <= 350
         && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100
         && data.createdAt is timestamp;
+    }
+
+    function isValidCertificateRecord(data, pathCertId) {
+      return data.keys().hasAll([
+          'certId',
+          'uid',
+          'recipientName',
+          'mode',
+          'difficulty',
+          'durationSec',
+          'wpm',
+          'rawWpm',
+          'accuracy',
+          'tier',
+          'isExamPass',
+          'issuedAt'
+        ])
+        && data.keys().hasOnly([
+          'certId',
+          'uid',
+          'recipientName',
+          'mode',
+          'difficulty',
+          'durationSec',
+          'wpm',
+          'rawWpm',
+          'accuracy',
+          'tier',
+          'isExamPass',
+          'issuedAt'
+        ])
+        && isValidId(data.certId)
+        && data.certId == pathCertId
+        && data.certId.size() >= 4 && data.certId.size() <= 64
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 60
+        && isValidMode(data.mode)
+        && isValidDifficulty(data.difficulty)
+        && data.durationSec is number && data.durationSec >= 15 && data.durationSec <= 900
+        && data.wpm is number && data.wpm >= 0 && data.wpm <= 300
+        && data.rawWpm is number && data.rawWpm >= 0 && data.rawWpm <= 350
+        && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100
+        && data.tier is string && data.tier.size() >= 1 && data.tier.size() <= 60
+        && data.isExamPass is bool
+        && data.issuedAt is timestamp;
     }
 
     // --- Collection: /users/{uid} (Private Owner-Only) ---
@@ -220,15 +299,46 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Action: Update preferences
-          incoming().diff(existing()).affectedKeys().hasOnly(['uiLang', 'preferredMode', 'preferredInputMethod', 'displayName', 'photoURL', 'updatedAt'])
+          // Action: Update preferences (UI, mode, input, theme, sound, daily goal)
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'uiLang',
+            'preferredMode',
+            'preferredInputMethod',
+            'displayName',
+            'photoURL',
+            'theme',
+            'soundProfile',
+            'dailyGoalMinutes',
+            'updatedAt'
+          ])
           // Action: Complete lesson
           || incoming().diff(existing()).affectedKeys().hasOnly(['completedLessons', 'updatedAt'])
-          // Action: Record test completion summary
+          // Action: Record test completion summary & gamification
           || (
-            incoming().diff(existing()).affectedKeys().hasOnly(['bestWpm', 'totalTests', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'bestWpm',
+              'totalTests',
+              'currentStreak',
+              'longestStreak',
+              'lastPracticeDate',
+              'todayMinutes',
+              'xp',
+              'earnedBadges',
+              'updatedAt'
+            ])
             && incoming().totalTests >= existing().totalTests
           )
+          // Action: Record Word Rain game progress
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'currentStreak',
+            'longestStreak',
+            'lastPracticeDate',
+            'todayMinutes',
+            'xp',
+            'earnedBadges',
+            'gameBestScore',
+            'updatedAt'
+          ])
         );
 
       allow delete: if false;
@@ -279,6 +389,23 @@ service cloud.firestore {
 
       allow delete: if isVerified()
         && isValidId(entryId)
+        && existing().uid == request.auth.uid;
+    }
+
+    // --- Collection: /certificates/{certId} (Single-ID Public QR Verification, No Listing) ---
+    match /certificates/{certId} {
+      allow get: if isValidId(certId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(certId)
+        && isValidCertificateRecord(incoming(), certId)
+        && incoming().issuedAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerified()
+        && isValidId(certId)
         && existing().uid == request.auth.uid;
     }
   }

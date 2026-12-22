@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Private owner-only user preferences, completed lessons, and personal best summary.",
+      "description": "Private owner-only user preferences, completed lessons, gamification progress, and personal best summary.",
       "type": "object",
       "properties": {
         "uid": {
@@ -49,6 +49,49 @@
         "totalTests": {
           "type": "number",
           "description": "Total completed typing tests."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["midnight", "light", "forest", "ocean"],
+          "description": "Selected visual theme."
+        },
+        "soundProfile": {
+          "type": "string",
+          "enum": ["off", "mechanical", "soft", "typewriter"],
+          "description": "Selected keyboard sound profile."
+        },
+        "dailyGoalMinutes": {
+          "type": "number",
+          "description": "Target practice minutes per day (5-120)."
+        },
+        "currentStreak": {
+          "type": "number",
+          "description": "Current consecutive practice day streak."
+        },
+        "longestStreak": {
+          "type": "number",
+          "description": "Longest recorded consecutive day streak."
+        },
+        "lastPracticeDate": {
+          "type": "string",
+          "maxLength": 16,
+          "description": "Last practice date in YYYY-MM-DD format."
+        },
+        "todayMinutes": {
+          "type": "number",
+          "description": "Minutes practiced today."
+        },
+        "xp": {
+          "type": "number",
+          "description": "Total earned experience points."
+        },
+        "earnedBadges": {
+          "type": "array",
+          "description": "Bounded list of unlocked badge IDs (max 30)."
+        },
+        "gameBestScore": {
+          "type": "object",
+          "description": "Highest Word Rain score per mode."
         },
         "createdAt": {
           "type": "string",
@@ -200,12 +243,80 @@
         }
       },
       "required": ["uid", "displayName", "mode", "difficulty", "durationSec", "wpm", "rawWpm", "accuracy", "createdAt"]
+    },
+    "CertificateRecord": {
+      "title": "CertificateRecord",
+      "description": "Immutable public non-PII certificate verification record accessible strictly by exact certificate ID.",
+      "type": "object",
+      "properties": {
+        "certId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Deterministic certificate ID matching the document ID."
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner user ID used strictly for rule-side write ownership."
+        },
+        "recipientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Name printed on the certificate."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["english", "bijoy52", "unicode"],
+          "description": "Typing mode."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["easy", "medium", "hard"],
+          "description": "Difficulty tier."
+        },
+        "durationSec": {
+          "type": "number",
+          "description": "Test duration in seconds."
+        },
+        "wpm": {
+          "type": "number",
+          "description": "Net WPM."
+        },
+        "rawWpm": {
+          "type": "number",
+          "description": "Raw WPM."
+        },
+        "accuracy": {
+          "type": "number",
+          "description": "Accuracy percentage."
+        },
+        "tier": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Achievement tier label."
+        },
+        "isExamPass": {
+          "type": "boolean",
+          "description": "Whether this record represents a passed mock exam."
+        },
+        "issuedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server issuance timestamp."
+        }
+      },
+      "required": ["certId", "uid", "recipientName", "mode", "difficulty", "durationSec", "wpm", "rawWpm", "accuracy", "tier", "isExamPass", "issuedAt"]
     }
   },
   "firestore": {
     "/users/{uid}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Owner-only user profile document storing preferences, lesson progress, and best scores."
+      "description": "Owner-only user profile document storing preferences, lesson progress, gamification stats, and best scores."
     },
     "/users/{uid}/sessions/{sessionId}": {
       "schema": { "$ref": "#/entities/TypingSession" },
@@ -214,6 +325,10 @@
     "/leaderboard/{entryId}": {
       "schema": { "$ref": "#/entities/LeaderboardEntry" },
       "description": "Public non-PII global leaderboard entries filterable by mode, difficulty, and duration."
+    },
+    "/certificates/{certId}": {
+      "schema": { "$ref": "#/entities/CertificateRecord" },
+      "description": "Non-PII certificate verification documents supporting single-ID get lookup only (list denied)."
     }
   }
 }

@@ -1,5 +1,7 @@
-import React, { useMemo, useState } from 'react';
-import { Printer, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, Printer, X } from 'lucide-react';
+import QRCode from 'qrcode';
+import { saveCertificateRecord } from '../lib/firebase.ts';
 import { DIFFICULTY_LABELS, MODE_LABELS, toBnDigits } from '../lib/i18n.ts';
 import type { Difficulty, TypingMode, UiLang } from '../types.ts';
 
@@ -15,11 +17,13 @@ export interface CertificatePayload {
   errorChars?: number;
   issuedAtMs: number;
   certificateId?: string;
+  isExamPass?: boolean;
 }
 
 interface CertificateModalProps {
   data: CertificatePayload;
   defaultLang: UiLang;
+  currentUid?: string | null;
   onClose: () => void;
 }
 
@@ -116,19 +120,64 @@ const GoldSealEmblem: React.FC<{ lang: UiLang }> = ({ lang }) => (
 export const CertificateModal: React.FC<CertificateModalProps> = ({
   data,
   defaultLang,
+  currentUid,
   onClose,
 }) => {
   const [certLang, setCertLang] = useState<UiLang>(defaultLang);
   const [recipientName, setRecipientName] = useState(
     data.recipientName.trim() || (defaultLang === 'bn' ? 'শিক্ষার্থীর নাম' : 'Valued Typist'),
   );
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [verifiedPublished, setVerifiedPublished] = useState(false);
 
   const bn = certLang === 'bn';
   const certId = useMemo(() => buildCertId(data), [data]);
   const tierLabel = useMemo(
-    () => getPerformanceTier(data.wpm, data.accuracy, certLang),
-    [data.wpm, data.accuracy, certLang],
+    () =>
+      data.isExamPass
+        ? bn ? 'সরকারি চাকরি মক পরীক্ষায় উত্তীর্ণ' : 'Mock Exam Qualified'
+        : getPerformanceTier(data.wpm, data.accuracy, certLang),
+    [data.wpm, data.accuracy, data.isExamPass, certLang, bn],
   );
+
+  // Build QR verification URL client-side
+  useEffect(() => {
+    const base =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}${window.location.pathname}`
+        : 'https://lipitype.studio/';
+    const verifyUrl = `${base}?verify=${encodeURIComponent(certId)}`;
+    QRCode.toDataURL(verifyUrl, {
+      width: 120,
+      margin: 1,
+      color: { dark: '#0F172A', light: '#FFFDF7' },
+    })
+      .then((url) => setQrDataUrl(url))
+      .catch(() => setQrDataUrl(''));
+  }, [certId]);
+
+  // Publish immutable non-PII verification record once for signed-in users
+  useEffect(() => {
+    if (!currentUid) return;
+    let active = true;
+    saveCertificateRecord(currentUid, {
+      certId,
+      recipientName: data.recipientName.trim() || 'LipiType Typist',
+      mode: data.mode,
+      difficulty: data.difficulty,
+      durationSec: data.durationSec,
+      wpm: data.wpm,
+      rawWpm: data.rawWpm,
+      accuracy: data.accuracy,
+      tier: getPerformanceTier(data.wpm, data.accuracy, 'en'),
+      isExamPass: Boolean(data.isExamPass),
+    }).then(() => {
+      if (active) setVerifiedPublished(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [currentUid, certId, data]);
 
   const formattedDate = useMemo(() => {
     try {
@@ -194,6 +243,12 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {verifiedPublished && (
+            <span className="hidden sm:inline-flex items-center gap-1 text-xs text-emerald-400 mr-1 whitespace-nowrap">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              {bn ? 'QR যাচাইযোগ্য' : 'QR Verified'}
+            </span>
+          )}
           <button
             type="button"
             onClick={handlePrint}
@@ -338,25 +393,39 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
               </p>
             </section>
 
-            {/* Bottom Signature, Gold Seal & Metadata */}
+            {/* Bottom Signature, Gold Seal, QR Code & Metadata */}
             <footer className="grid grid-cols-[1fr_auto_1fr] items-end gap-4 pt-1">
-              <div className="text-center space-y-1">
-                <p className="font-cert-serif italic text-xl text-[#0F172A] leading-none">
-                  {formattedDate}
-                </p>
-                <div className="w-40 h-[1px] bg-[#64748B]/70 mx-auto" />
-                <p className="text-[11px] font-medium text-[#475569]">
-                  {bn ? 'প্রদানের তারিখ' : 'Date of Issue'}
-                </p>
-                <p className="text-[10px] font-mono text-[#64748B] tabular-nums">
-                  {bn ? 'সনদ নং: ' : 'ID: '}
-                  {certId}
-                </p>
+              <div className="flex items-end justify-start gap-3">
+                {qrDataUrl && (
+                  <div className="shrink-0 text-center">
+                    <img
+                      src={qrDataUrl}
+                      alt={bn ? 'সনদ যাচাই QR কোড' : 'Certificate verification QR code'}
+                      className="w-16 h-16 rounded border border-[#E2D5BE] bg-[#FFFDF7] p-0.5"
+                    />
+                    <span className="block text-[8px] tracking-wide text-[#64748B] mt-0.5">
+                      {bn ? 'যাচাই করতে স্ক্যান করুন' : 'Scan to verify'}
+                    </span>
+                  </div>
+                )}
+                <div className="text-left space-y-1">
+                  <p className="font-cert-serif italic text-xl text-[#0F172A] leading-none">
+                    {formattedDate}
+                  </p>
+                  <div className="w-36 h-[1px] bg-[#64748B]/70" />
+                  <p className="text-[11px] font-medium text-[#475569]">
+                    {bn ? 'প্রদানের তারিখ' : 'Date of Issue'}
+                  </p>
+                  <p className="text-[10px] font-mono text-[#64748B] tabular-nums">
+                    {bn ? 'সনদ নং: ' : 'ID: '}
+                    {certId}
+                  </p>
+                </div>
               </div>
 
               <GoldSealEmblem lang={certLang} />
 
-              <div className="text-center space-y-1">
+              <div className="text-center space-y-1 justify-self-end">
                 <p className="font-cert-serif italic text-2xl text-[#0F172A] leading-none">
                   LipiType Studio
                 </p>

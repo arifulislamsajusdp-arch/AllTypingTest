@@ -33,8 +33,9 @@ export function copy(lang: UiLang) {
     brand: 'LipiType',
     nav: {
       test: bn ? 'টেস্ট' : 'Test',
+      game: bn ? 'গেম' : 'Game',
       learn: bn ? 'শিখুন' : 'Learn',
-      leaderboard: bn ? 'লিডারবোর্ড' : 'Leaderboard',
+      leaderboard: bn ? 'র‍্যাংকিং' : 'Rankings',
       tips: bn ? 'টিপস' : 'Tips',
     },
     auth: {

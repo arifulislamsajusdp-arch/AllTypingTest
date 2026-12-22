@@ -172,20 +172,20 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
   const isBijoy = mode === 'bijoy52';
 
   return (
-    <div className="w-full bg-[#121826] border border-[#1F2A3E] rounded-xl p-4 select-none">
+    <div className="w-full bg-surface border border-hairline rounded-xl p-4 select-none">
       {/* Compact live guidance strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-3 text-xs text-[#94A3B8]">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-3 text-xs text-ink-muted">
         <div className="flex items-center gap-2 min-w-0">
           {nextChar ? (
             <>
               <span>{uiLang === 'bn' ? 'পরবর্তী অক্ষর' : 'Next'}</span>
-              <span className="font-bangla text-sm font-semibold text-[#FDE68A]">
+              <span className="font-bangla text-sm font-semibold text-accent-soft">
                 {nextChar === ' ' ? (uiLang === 'bn' ? 'স্পেস' : 'Space') : nextChar}
               </span>
               {targetKey && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="font-mono text-[#E2E8F0]">
+                  <span className="font-mono text-ink">
                     {hint?.combo
                       ? hint.combo
                       : needShift
@@ -220,7 +220,7 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
           )}
         </div>
         {isBijoy && (
-          <div className="text-[#94A3B8] whitespace-nowrap shrink-0">
+          <div className="text-ink-muted whitespace-nowrap shrink-0">
             {uiLang === 'bn' ? 'g = ্ (লিংক) · Shift+G = ।' : 'g = ্ (link) · Shift+G = ।'}
           </div>
         )}
@@ -255,14 +255,14 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
                     k.width || 'w-11',
                     'h-11 rounded-md border flex flex-col justify-between p-1.5 transition-all duration-100 shrink-0',
                     isPressed
-                      ? 'bg-[#F59E0B] border-[#FBBF24] text-[#0B0F17] scale-[0.96]'
+                      ? 'bg-accent border-accent-hover text-accent-ink scale-[0.96]'
                       : isTarget
-                        ? 'bg-[#F59E0B]/20 border-[#F59E0B] text-[#FEF3C7]'
-                        : 'bg-[#0B0F17] border-[#1F2A3E] text-[#CBD5E1]',
+                        ? 'accent-tint-bg border-accent text-accent-soft'
+                        : 'bg-canvas border-hairline text-ink',
                   ].join(' ')}
                 >
                   <div className="flex items-center justify-between text-[10px] leading-none">
-                    <span className={isPressed ? 'text-[#0B0F17]/80 font-mono' : 'text-[#64748B] font-mono'}>
+                    <span className={isPressed ? 'text-accent-ink/80 font-mono' : 'text-ink-dim font-mono'}>
                       {isShiftKey ? '' : k.label}
                     </span>
                     {bijoyShift && (
@@ -270,17 +270,17 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
                         className={[
                           'font-bangla text-[11px] leading-none',
                           isPressed
-                            ? 'text-[#0B0F17]'
+                            ? 'text-accent-ink'
                             : isTarget && needShift
-                              ? 'text-[#FBBF24] font-semibold'
-                              : 'text-[#94A3B8]',
+                              ? 'text-accent font-semibold'
+                              : 'text-ink-muted',
                         ].join(' ')}
                       >
                         {bijoyShift}
                       </span>
                     )}
                     {!isBijoy && k.shiftLabel && (
-                      <span className="font-mono text-[9px] text-[#64748B]">{k.shiftLabel}</span>
+                      <span className="font-mono text-[9px] text-ink-dim">{k.shiftLabel}</span>
                     )}
                   </div>
 
@@ -291,7 +291,7 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
                       <span
                         className={[
                           'font-bangla text-sm font-medium ml-auto',
-                          isPressed ? 'text-[#0B0F17]' : isTarget && !needShift ? 'text-[#FDE68A]' : 'text-[#E2E8F0]',
+                          isPressed ? 'text-accent-ink' : isTarget && !needShift ? 'text-accent-soft' : 'text-ink',
                         ].join(' ')}
                       >
                         {bijoyNormal || ''}
@@ -303,7 +303,7 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
                     )}
                   </div>
                   {isHome && !isPressed && (
-                    <div className="w-2.5 h-[2px] rounded-full bg-[#F59E0B]/70 mx-auto -mb-0.5" />
+                    <div className="w-2.5 h-[2px] rounded-full bg-accent/70 mx-auto -mb-0.5" />
                   )}
                 </div>
               );
@@ -317,10 +317,10 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
             className={[
               'w-72 h-9 rounded-md border flex items-center justify-center text-xs font-medium transition-all duration-100',
               activePressedKey === ' '
-                ? 'bg-[#F59E0B] border-[#FBBF24] text-[#0B0F17] scale-[0.98]'
+                ? 'bg-accent border-accent-hover text-accent-ink scale-[0.98]'
                 : targetKey === ' '
-                  ? 'bg-[#F59E0B]/20 border-[#F59E0B] text-[#FEF3C7]'
-                  : 'bg-[#0B0F17] border-[#1F2A3E] text-[#64748B]',
+                  ? 'accent-tint-bg border-accent text-accent-soft'
+                  : 'bg-canvas border-hairline text-ink-dim',
             ].join(' ')}
           >
             Space

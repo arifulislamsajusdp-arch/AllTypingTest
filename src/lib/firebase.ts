@@ -24,11 +24,15 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import type {
+  CertificateRecord,
   Difficulty,
+  GamificationSnapshot,
   InputMethod,
   LeaderboardEntry,
   SessionRecord,
+  SoundProfile,
   TestResult,
+  ThemeId,
   TypingMode,
   UiLang,
   UserProfile,
@@ -242,6 +246,9 @@ export async function updateUserPreferences(
     uiLang?: UiLang;
     preferredMode?: TypingMode;
     preferredInputMethod?: InputMethod;
+    theme?: ThemeId;
+    soundProfile?: SoundProfile;
+    dailyGoalMinutes?: number;
   },
 ): Promise<void> {
   const path = `users/${uid}`;
@@ -278,11 +285,12 @@ export async function recordCompletedTest(
   user: User,
   profile: UserProfile,
   result: TestResult,
+  gamification?: GamificationSnapshot,
 ): Promise<{ isPersonalBest: boolean; updatedProfile: UserProfile; session: SessionRecord }> {
   const clampedWpm = Math.max(0, Math.min(300, Math.round(result.wpm)));
   const clampedRaw = Math.max(0, Math.min(350, Math.round(result.rawWpm)));
   const clampedAcc = Math.max(0, Math.min(100, Math.round(result.accuracy * 10) / 10));
-  const clampedDuration = Math.max(15, Math.min(600, Math.round(result.durationSec)));
+  const clampedDuration = Math.max(15, Math.min(900, Math.round(result.durationSec)));
   const weakKeys = result.weakKeys.slice(0, 10).map((k) => String(k).slice(0, 16));
   const wpmSeries = result.wpmSeries.slice(0, 60).map((n) => Math.max(0, Math.min(350, Math.round(n))));
 
@@ -324,12 +332,22 @@ export async function recordCompletedTest(
   };
   const nextTotalTests = Math.min(100000, (profile.totalTests || 0) + 1);
 
+  const profilePatch: Record<string, unknown> = {
+    bestWpm: nextBestMap,
+    totalTests: nextTotalTests,
+    updatedAt: serverTimestamp(),
+  };
+  if (gamification) {
+    profilePatch.currentStreak = Math.max(0, Math.min(5000, Math.round(gamification.currentStreak)));
+    profilePatch.longestStreak = Math.max(0, Math.min(5000, Math.round(gamification.longestStreak)));
+    profilePatch.lastPracticeDate = String(gamification.lastPracticeDate || '').slice(0, 16);
+    profilePatch.todayMinutes = Math.max(0, Math.min(1440, Math.round(gamification.todayMinutes * 10) / 10));
+    profilePatch.xp = Math.max(0, Math.min(10000000, Math.round(gamification.xp)));
+    profilePatch.earnedBadges = gamification.earnedBadges.slice(0, 30).map((b) => String(b).slice(0, 40));
+  }
+
   try {
-    await updateDoc(doc(db, 'users', user.uid), {
-      bestWpm: nextBestMap,
-      totalTests: nextTotalTests,
-      updatedAt: serverTimestamp(),
-    });
+    await updateDoc(doc(db, 'users', user.uid), profilePatch);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `users/${user.uid}`);
   }
@@ -382,9 +400,100 @@ export async function recordCompletedTest(
       ...profile,
       bestWpm: nextBestMap,
       totalTests: nextTotalTests,
+      ...(gamification
+        ? {
+            currentStreak: gamification.currentStreak,
+            longestStreak: gamification.longestStreak,
+            lastPracticeDate: gamification.lastPracticeDate,
+            todayMinutes: gamification.todayMinutes,
+            xp: gamification.xp,
+            earnedBadges: gamification.earnedBadges,
+          }
+        : {}),
     },
     session: sessionRecord,
   };
+}
+
+export async function recordGameResult(
+  uid: string,
+  gamification: GamificationSnapshot,
+): Promise<void> {
+  const path = `users/${uid}`;
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      currentStreak: Math.max(0, Math.min(5000, Math.round(gamification.currentStreak))),
+      longestStreak: Math.max(0, Math.min(5000, Math.round(gamification.longestStreak))),
+      lastPracticeDate: String(gamification.lastPracticeDate || '').slice(0, 16),
+      todayMinutes: Math.max(0, Math.min(1440, Math.round(gamification.todayMinutes * 10) / 10)),
+      xp: Math.max(0, Math.min(10000000, Math.round(gamification.xp))),
+      earnedBadges: gamification.earnedBadges.slice(0, 30).map((b) => String(b).slice(0, 40)),
+      gameBestScore: {
+        english: Math.max(0, Math.min(1000000, Math.round(gamification.gameBestScore.english))),
+        bijoy52: Math.max(0, Math.min(1000000, Math.round(gamification.gameBestScore.bijoy52))),
+        unicode: Math.max(0, Math.min(1000000, Math.round(gamification.gameBestScore.unicode))),
+      },
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function saveCertificateRecord(
+  uid: string,
+  record: Omit<CertificateRecord, 'uid' | 'issuedAtMs'>,
+): Promise<void> {
+  const safeCertId = record.certId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  if (safeCertId.length < 4) return;
+  const path = `certificates/${safeCertId}`;
+  try {
+    await setDoc(doc(db, 'certificates', safeCertId), {
+      certId: safeCertId,
+      uid,
+      recipientName: String(record.recipientName || 'Typist').trim().slice(0, 60) || 'Typist',
+      mode: record.mode,
+      difficulty: record.difficulty,
+      durationSec: Math.max(15, Math.min(900, Math.round(record.durationSec))),
+      wpm: Math.max(0, Math.min(300, Math.round(record.wpm))),
+      rawWpm: Math.max(0, Math.min(350, Math.round(record.rawWpm))),
+      accuracy: Math.max(0, Math.min(100, Math.round(record.accuracy * 10) / 10)),
+      tier: String(record.tier || 'Certified Proficiency').slice(0, 60),
+      isExamPass: Boolean(record.isExamPass),
+      issuedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    // Do not break printing if already published or offline
+    console.warn('Certificate publish skipped:', path, error);
+  }
+}
+
+export async function fetchCertificateRecord(certId: string): Promise<CertificateRecord | null> {
+  const safeCertId = certId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  if (safeCertId.length < 4) return null;
+  const path = `certificates/${safeCertId}`;
+  try {
+    const snap = await getDoc(doc(db, 'certificates', safeCertId));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    return {
+      certId: String(data.certId || safeCertId),
+      uid: String(data.uid || ''),
+      recipientName: String(data.recipientName || 'Typist'),
+      mode: data.mode as TypingMode,
+      difficulty: data.difficulty as Difficulty,
+      durationSec: Number(data.durationSec || 60),
+      wpm: Number(data.wpm || 0),
+      rawWpm: Number(data.rawWpm || 0),
+      accuracy: Number(data.accuracy || 0),
+      tier: String(data.tier || ''),
+      isExamPass: Boolean(data.isExamPass),
+      issuedAtMs: timestampToMs(data.issuedAt),
+    };
+  } catch (error) {
+    console.warn('Certificate fetch error:', path, error);
+    return null;
+  }
 }
 
 export async function fetchPersonalSessions(uid: string): Promise<SessionRecord[]> {

@@ -377,12 +377,12 @@ export const TipsView: React.FC<TipsViewProps> = ({
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1 max-w-2xl">
-          <h1 className="text-2xl font-semibold text-[#E2E8F0]">{t.tips.title}</h1>
-          <p className="text-sm text-[#94A3B8]">{t.tips.subtitle}</p>
+          <h1 className="text-2xl font-semibold text-ink">{t.tips.title}</h1>
+          <p className="text-sm text-ink-muted">{t.tips.subtitle}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="flex items-center gap-1 bg-[#121826] p-1 rounded-lg border border-[#1F2A3E]">
+          <div className="flex items-center gap-1 bg-surface p-1 rounded-lg border border-hairline">
             {MODES.map((m) => (
               <button
                 key={m}
@@ -393,7 +393,7 @@ export const TipsView: React.FC<TipsViewProps> = ({
                 }}
                 className={[
                   'px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0',
-                  mode === m ? 'bg-[#1D2840] text-[#FDE68A]' : 'text-[#94A3B8] hover:text-[#E2E8F0]',
+                  mode === m ? 'bg-surface-active text-accent-soft' : 'text-ink-muted hover:text-ink',
                 ].join(' ')}
               >
                 {MODE_LABELS[m][uiLang]}
@@ -405,7 +405,7 @@ export const TipsView: React.FC<TipsViewProps> = ({
             type="button"
             onClick={() => refreshTips(mode, uiLang)}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#F59E0B] text-[#0B0F17] hover:bg-[#FBBF24] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-accent text-accent-ink hover:bg-accent-hover disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             {loading ? t.tips.refreshing : t.tips.refresh}
@@ -414,15 +414,15 @@ export const TipsView: React.FC<TipsViewProps> = ({
       </div>
 
       {/* Stats Context Line */}
-      <div className="flex flex-wrap items-center gap-3 text-xs text-[#94A3B8] px-1">
+      <div className="flex flex-wrap items-center gap-3 text-xs text-ink-muted px-1">
         <span>{t.tips.basedOn}:</span>
-        <span className="font-mono tabular-nums text-[#E2E8F0]">
+        <span className="font-mono tabular-nums text-ink">
           {statsSnapshot.avgWpm > 0
             ? `${uiLang === 'bn' ? toBnDigits(statsSnapshot.avgWpm) : statsSnapshot.avgWpm} WPM`
             : '—'}
         </span>
         <span aria-hidden="true">·</span>
-        <span className="font-mono tabular-nums text-[#10B981]">
+        <span className="font-mono tabular-nums text-success">
           {statsSnapshot.avgAccuracy > 0
             ? `${uiLang === 'bn' ? toBnDigits(statsSnapshot.avgAccuracy) : statsSnapshot.avgAccuracy}%`
             : '—'}
@@ -430,7 +430,7 @@ export const TipsView: React.FC<TipsViewProps> = ({
         {statsSnapshot.weakKeys.length > 0 && (
           <>
             <span aria-hidden="true">·</span>
-            <span className="text-[#F43F5E] font-bangla">
+            <span className="text-danger font-bangla">
               {statsSnapshot.weakKeys.join(' ')}
             </span>
           </>
@@ -449,22 +449,22 @@ export const TipsView: React.FC<TipsViewProps> = ({
         ) : isStarter ? (
           <>
             <span aria-hidden="true">·</span>
-            <span className="text-[#CBD5E1]">{t.tips.starterTipsNote}</span>
+            <span className="text-ink">{t.tips.starterTipsNote}</span>
           </>
         ) : null}
       </div>
 
       {/* Inline Quick Drill Box */}
       {activeDrill && (
-        <div className="bg-[#121826] border border-[#F59E0B]/50 rounded-xl p-5 space-y-3">
+        <div className="bg-surface border border-accent/50 rounded-xl p-5 space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <div className="text-xs font-medium text-[#FDE68A]">
+            <div className="text-xs font-medium text-accent-soft">
               {t.tips.drillActive} · {activeDrill.title}
             </div>
             <button
               type="button"
               onClick={() => setActiveDrill(null)}
-              className="text-xs text-[#94A3B8] hover:text-[#E2E8F0] inline-flex items-center gap-1"
+              className="text-xs text-ink-muted hover:text-ink inline-flex items-center gap-1"
             >
               <X className="w-3.5 h-3.5" />
               {t.tips.closeDrill}
@@ -472,7 +472,7 @@ export const TipsView: React.FC<TipsViewProps> = ({
           </div>
           <div
             onClick={() => drillInputRef.current?.focus()}
-            className="bg-[#0B0F17] border border-[#1F2A3E] rounded-lg p-4 space-y-3 cursor-text"
+            className="bg-canvas border border-hairline rounded-lg p-4 space-y-3 cursor-text"
           >
             <div
               className={[
@@ -490,14 +490,14 @@ export const TipsView: React.FC<TipsViewProps> = ({
                     className={[
                       'relative inline',
                       !isTyped
-                        ? 'text-[#64748B]'
+                        ? 'text-ink-dim'
                         : isCorrect
-                          ? 'text-[#10B981]'
-                          : 'text-[#F43F5E] underline decoration-[#F43F5E]',
+                          ? 'text-success'
+                          : 'text-danger underline decoration-danger',
                     ].join(' ')}
                   >
                     {isCurrent && (
-                      <span className="absolute -left-[1px] top-[0.12em] bottom-[0.12em] w-[2px] bg-[#F59E0B] caret-blink rounded-full" />
+                      <span className="absolute -left-[1px] top-[0.12em] bottom-[0.12em] w-[2px] bg-accent caret-blink rounded-full" />
                     )}
                     {ch}
                   </span>
@@ -561,14 +561,14 @@ export const TipsView: React.FC<TipsViewProps> = ({
               autoCapitalize="off"
               spellCheck={false}
               className={[
-                'w-full bg-[#121826] border border-[#2E3D58] focus:border-[#F59E0B] rounded-lg px-3.5 py-2 text-[#E2E8F0] placeholder:text-[#64748B] outline-none transition-colors',
+                'w-full bg-surface border border-hairline-strong focus:border-accent rounded-lg px-3.5 py-2 text-ink placeholder:text-ink-dim outline-none transition-colors',
                 mode === 'english' ? 'font-stage-en text-base' : 'font-stage-bn text-lg',
               ].join(' ')}
               aria-label="Quick drill typing input"
             />
           </div>
           {drillComplete && (
-            <div className="flex items-center gap-1.5 text-xs text-[#10B981]">
+            <div className="flex items-center gap-1.5 text-xs text-success">
               <CheckCircle2 className="w-4 h-4" />
               <span>{uiLang === 'bn' ? 'ড্রিল সম্পন্ন হয়েছে!' : 'Drill completed!'}</span>
             </div>
@@ -578,15 +578,15 @@ export const TipsView: React.FC<TipsViewProps> = ({
 
       {/* Tips Grid */}
       {error && (
-        <div className="bg-[#121826] border border-[#F43F5E]/40 rounded-xl p-5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-sm text-[#E2E8F0]">
-            <AlertCircle className="w-4 h-4 text-[#F43F5E] shrink-0" />
+        <div className="bg-surface border border-danger/40 rounded-xl p-5 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-sm text-ink">
+            <AlertCircle className="w-4 h-4 text-danger shrink-0" />
             <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={() => refreshTips(mode, uiLang)}
-            className="text-xs font-semibold text-[#F59E0B] hover:underline whitespace-nowrap"
+            className="text-xs font-semibold text-accent hover:underline whitespace-nowrap"
           >
             {t.test.retry}
           </button>
@@ -596,7 +596,7 @@ export const TipsView: React.FC<TipsViewProps> = ({
       {loading && tips.length === 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="h-44 rounded-xl bg-[#121826] border border-[#1F2A3E] animate-pulse p-5" />
+            <div key={n} className="h-44 rounded-xl bg-surface border border-hairline animate-pulse p-5" />
           ))}
         </div>
       ) : (
@@ -604,26 +604,26 @@ export const TipsView: React.FC<TipsViewProps> = ({
           {tips.map((tip) => (
             <div
               key={tip.id}
-              className="bg-[#121826] border border-[#1F2A3E] rounded-xl p-6 flex flex-col justify-between gap-4"
+              className="bg-surface border border-hairline rounded-xl p-6 flex flex-col justify-between gap-4"
             >
               <div className="space-y-2.5">
-                <div className="flex items-center gap-2 text-xs text-[#94A3B8]">
-                  <span className="text-[#FDE68A]">{tip.category}</span>
+                <div className="flex items-center gap-2 text-xs text-ink-muted">
+                  <span className="text-accent-soft">{tip.category}</span>
                   <span aria-hidden="true">·</span>
                   <span>{tip.targetMetric}</span>
                 </div>
-                <h2 className="text-lg font-semibold text-[#E2E8F0] leading-snug">{tip.title}</h2>
-                <p className="text-sm text-[#94A3B8] leading-relaxed">{tip.advice}</p>
+                <h2 className="text-lg font-semibold text-ink leading-snug">{tip.title}</h2>
+                <p className="text-sm text-ink-muted leading-relaxed">{tip.advice}</p>
               </div>
 
-              <div className="pt-3 border-t border-[#1F2A3E] flex flex-wrap items-center justify-between gap-3">
-                <span className="text-xs text-[#CBD5E1] font-bangla truncate max-w-[260px]">
+              <div className="pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-3">
+                <span className="text-xs text-ink font-bangla truncate max-w-[260px]">
                   {tip.drillText}
                 </span>
                 <button
                   type="button"
                   onClick={() => openDrill(tip)}
-                  className="text-xs font-semibold text-[#F59E0B] hover:text-[#FBBF24] transition-colors whitespace-nowrap shrink-0"
+                  className="text-xs font-semibold text-accent hover:text-accent-hover transition-colors whitespace-nowrap shrink-0"
                 >
                   {t.tips.practiceDrill}
                 </button>

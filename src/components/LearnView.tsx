@@ -188,11 +188,11 @@ export const LearnView: React.FC<LearnViewProps> = ({
       {/* Header row + Mode switcher */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1 max-w-2xl">
-          <h1 className="text-2xl font-semibold text-[#E2E8F0]">{t.learn.title}</h1>
-          <p className="text-sm text-[#94A3B8]">{t.learn.subtitle}</p>
+          <h1 className="text-2xl font-semibold text-ink">{t.learn.title}</h1>
+          <p className="text-sm text-ink-muted">{t.learn.subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="flex items-center gap-1 bg-[#121826] p-1 rounded-lg border border-[#1F2A3E]">
+          <div className="flex items-center gap-1 bg-surface p-1 rounded-lg border border-hairline">
             {MODES.map((m) => (
               <button
                 key={m}
@@ -200,7 +200,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 onClick={() => handleModeSwitch(m)}
                 className={[
                   'px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0',
-                  mode === m ? 'bg-[#1D2840] text-[#FDE68A]' : 'text-[#94A3B8] hover:text-[#E2E8F0]',
+                  mode === m ? 'bg-surface-active text-accent-soft' : 'text-ink-muted hover:text-ink',
                 ].join(' ')}
               >
                 {MODE_LABELS[m][uiLang]}
@@ -209,13 +209,13 @@ export const LearnView: React.FC<LearnViewProps> = ({
           </div>
 
           {mode !== 'english' && (
-            <div className="flex items-center gap-1 bg-[#121826] p-1 rounded-lg border border-[#1F2A3E]">
+            <div className="flex items-center gap-1 bg-surface p-1 rounded-lg border border-hairline">
               <button
                 type="button"
                 onClick={() => onInputMethodChange('builtin')}
                 className={[
                   'px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0',
-                  inputMethod === 'builtin' ? 'bg-[#1D2840] text-[#E2E8F0]' : 'text-[#94A3B8] hover:text-[#E2E8F0]',
+                  inputMethod === 'builtin' ? 'bg-surface-active text-ink' : 'text-ink-muted hover:text-ink',
                 ].join(' ')}
               >
                 {uiLang === 'bn' ? 'বিল্ট-ইন' : 'Built-in'}
@@ -225,7 +225,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 onClick={() => onInputMethodChange('system')}
                 className={[
                   'px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0',
-                  inputMethod === 'system' ? 'bg-[#1D2840] text-[#E2E8F0]' : 'text-[#94A3B8] hover:text-[#E2E8F0]',
+                  inputMethod === 'system' ? 'bg-surface-active text-ink' : 'text-ink-muted hover:text-ink',
                 ].join(' ')}
               >
                 {uiLang === 'bn' ? 'সিস্টেম' : 'System'}
@@ -238,8 +238,8 @@ export const LearnView: React.FC<LearnViewProps> = ({
       {/* Two-zone sandbox layout */}
       <div className="grid grid-cols-1 lg:grid-cols-[290px_1fr] gap-6 items-start">
         {/* Lesson Sidebar */}
-        <div className="bg-[#121826] border border-[#1F2A3E] rounded-xl divide-y divide-[#1F2A3E] overflow-hidden">
-          <div className="px-4 py-3 text-xs font-medium text-[#94A3B8] flex items-center justify-between">
+        <div className="bg-surface border border-hairline rounded-xl divide-y divide-hairline overflow-hidden">
+          <div className="px-4 py-3 text-xs font-medium text-ink-muted flex items-center justify-between">
             <span>{t.learn.lessons}</span>
             <span className="tabular-nums">
               {completedLessons.filter((id) => trackLessons.some((l) => l.id === id)).length}/{trackLessons.length}
@@ -255,19 +255,19 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 onClick={() => selectLesson(lesson.id)}
                 className={[
                   'w-full text-left px-4 py-3.5 transition-colors flex items-start justify-between gap-2',
-                  isSelected ? 'bg-[#1D2840]' : 'hover:bg-[#172033]',
+                  isSelected ? 'bg-surface-active' : 'hover:bg-surface-raised',
                 ].join(' ')}
               >
                 <div className="min-w-0 space-y-0.5">
-                  <div className="text-sm font-medium text-[#E2E8F0] truncate">
+                  <div className="text-sm font-medium text-ink truncate">
                     {uiLang === 'bn' ? `${toBnDigits(lesson.order)}. ${lesson.titleBn}` : `${lesson.order}. ${lesson.titleEn}`}
                   </div>
-                  <div className="text-xs text-[#94A3B8]">
+                  <div className="text-xs text-ink-muted">
                     {DIFFICULTY_LABELS[lesson.level][uiLang]}
                   </div>
                 </div>
                 {isDone && (
-                  <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-4 h-4 text-success shrink-0 mt-0.5" />
                 )}
               </button>
             );
@@ -277,18 +277,18 @@ export const LearnView: React.FC<LearnViewProps> = ({
         {/* Interactive Drill Stage + Virtual Keyboard */}
         {activeLesson && (
           <div className="space-y-4 min-w-0">
-            <div className="bg-[#121826] border border-[#1F2A3E] rounded-xl p-6 space-y-5">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#1F2A3E] pb-4">
+            <div className="bg-surface border border-hairline rounded-xl p-6 space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-4">
                 <div className="space-y-1 max-w-xl">
-                  <div className="flex items-center gap-2 text-xs text-[#94A3B8]">
+                  <div className="flex items-center gap-2 text-xs text-ink-muted">
                     <span>{MODE_LABELS[mode][uiLang]}</span>
                     <span aria-hidden="true">·</span>
                     <span>{DIFFICULTY_LABELS[activeLesson.level][uiLang]}</span>
                   </div>
-                  <h2 className="text-xl font-semibold text-[#E2E8F0]">
+                  <h2 className="text-xl font-semibold text-ink">
                     {uiLang === 'bn' ? activeLesson.titleBn : activeLesson.titleEn}
                   </h2>
-                  <p className="text-sm text-[#94A3B8]">
+                  <p className="text-sm text-ink-muted">
                     {uiLang === 'bn' ? activeLesson.summaryBn : activeLesson.summaryEn}
                   </p>
                 </div>
@@ -297,7 +297,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   <button
                     type="button"
                     onClick={resetDrill}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#2E3D58] text-[#CBD5E1] hover:bg-[#172033] transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-hairline-strong text-ink hover:bg-surface-raised transition-colors whitespace-nowrap"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     {t.learn.resetDrill}
@@ -305,7 +305,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   <button
                     type="button"
                     onClick={goNextLesson}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[#F59E0B] text-[#0B0F17] hover:bg-[#FBBF24] transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-accent text-accent-ink hover:bg-accent-hover transition-colors whitespace-nowrap"
                   >
                     {t.learn.practiceNext}
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -316,7 +316,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
               {/* Drill Display */}
               <div
                 onClick={() => inputRef.current?.focus()}
-                className="bg-[#0B0F17] border border-[#1F2A3E] rounded-lg p-5 space-y-4 cursor-text"
+                className="bg-canvas border border-hairline rounded-lg p-5 space-y-4 cursor-text"
               >
                 <div
                   className={[
@@ -336,14 +336,14 @@ export const LearnView: React.FC<LearnViewProps> = ({
                         className={[
                           'relative inline',
                           !isTyped
-                            ? 'text-[#64748B]'
+                            ? 'text-ink-dim'
                             : isCorrect
-                              ? 'text-[#10B981]'
-                              : 'text-[#F43F5E] underline decoration-[#F43F5E] decoration-2 underline-offset-4',
+                              ? 'text-success'
+                              : 'text-danger underline decoration-danger decoration-2 underline-offset-4',
                         ].join(' ')}
                       >
                         {isCurrent && (
-                          <span className="absolute -left-[1px] top-[0.12em] bottom-[0.12em] w-[2px] bg-[#F59E0B] caret-blink rounded-full" />
+                          <span className="absolute -left-[1px] top-[0.12em] bottom-[0.12em] w-[2px] bg-accent caret-blink rounded-full" />
                         )}
                         {ch}
                       </span>
@@ -382,7 +382,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   autoCapitalize="off"
                   spellCheck={false}
                   className={[
-                    'w-full bg-[#121826] border border-[#2E3D58] focus:border-[#F59E0B] rounded-lg px-4 py-2.5 text-[#E2E8F0] placeholder:text-[#64748B] outline-none transition-colors',
+                    'w-full bg-surface border border-hairline-strong focus:border-accent rounded-lg px-4 py-2.5 text-ink placeholder:text-ink-dim outline-none transition-colors',
                     mode === 'english' ? 'font-stage-en text-lg' : 'font-stage-bn text-xl',
                   ].join(' ')}
                 />
@@ -390,7 +390,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
               {/* Progress bar + Status */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs text-[#94A3B8]">
+                <div className="flex items-center justify-between text-xs text-ink-muted">
                   <span>
                     {done
                       ? t.learn.lessonDoneMsg
@@ -402,13 +402,13 @@ export const LearnView: React.FC<LearnViewProps> = ({
                             ? 'টাইপ করতে উপরের বক্সে ক্লিক করুন'
                             : 'Click the box above and follow the highlighted key below'}
                   </span>
-                  <span className="tabular-nums font-mono text-[#E2E8F0]">
+                  <span className="tabular-nums font-mono text-ink">
                     {uiLang === 'bn' ? `${toBnDigits(progressPct)}%` : `${progressPct}%`}
                   </span>
                 </div>
-                <div className="h-1.5 w-full bg-[#0B0F17] rounded-full overflow-hidden">
+                <div className="h-1.5 w-full bg-canvas rounded-full overflow-hidden">
                   <div
-                    className={`h-full transition-all duration-150 ${done ? 'bg-[#10B981]' : 'bg-[#F59E0B]'}`}
+                    className={`h-full transition-all duration-150 ${done ? 'bg-success' : 'bg-accent'}`}
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
