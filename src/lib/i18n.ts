@@ -97,6 +97,7 @@ export function copy(lang: UiLang) {
       savePrompt: bn ? 'স্কোর সংরক্ষণ করতে সাইন ইন করুন' : 'Sign in to save score',
       nextFresh: bn ? 'পরবর্তী নতুন লেখা' : 'Next Fresh Passage',
       repeatSame: bn ? 'একই লেখায় আবার' : 'Retry Same Text',
+      viewCertificate: bn ? 'সার্টিফিকেট ও প্রিন্ট' : 'Certificate & Print',
       curveLabel: bn ? 'সময় অনুযায়ী গতি (WPM)' : 'Speed Over Time (WPM)',
     },
     learn: {

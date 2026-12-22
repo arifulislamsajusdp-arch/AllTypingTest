@@ -19,6 +19,7 @@ import { TypingTestView } from './components/TypingTestView.tsx';
 import { LearnView } from './components/LearnView.tsx';
 import { LeaderboardView } from './components/LeaderboardView.tsx';
 import { TipsView } from './components/TipsView.tsx';
+import { CertificateModal, type CertificatePayload } from './components/CertificateModal.tsx';
 import type {
   AppView,
   InputMethod,
@@ -42,6 +43,7 @@ function AppShell() {
   const [loadingPersonal, setLoadingPersonal] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState<{ message: string; showOpenNewTab: boolean } | null>(null);
+  const [activeCertificate, setActiveCertificate] = useState<CertificatePayload | null>(null);
 
   const t = copy(uiLang);
 
@@ -169,7 +171,7 @@ function AppShell() {
   return (
     <div className={`min-h-screen bg-[#0B0F17] text-[#E2E8F0] flex flex-col ${uiLang === 'bn' ? 'font-bangla' : ''}`}>
       {/* Clean 3-zone Top Bar Contract */}
-      <header className="sticky top-0 z-30 bg-[#0B0F17]/95 backdrop-blur-sm border-b border-[#1F2A3E]">
+      <header className="no-print sticky top-0 z-30 bg-[#0B0F17]/95 backdrop-blur-sm border-b border-[#1F2A3E]">
         <div className="max-w-[1160px] mx-auto px-5 h-16 flex items-center justify-between gap-8">
           {/* Zone 1: Single-element brand wordmark */}
           <button
@@ -242,7 +244,7 @@ function AppShell() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-[1160px] w-full mx-auto px-5 py-7 sm:py-9">
+      <main className="no-print flex-1 max-w-[1160px] w-full mx-auto px-5 py-7 sm:py-9">
         {authError && (
           <div className="mb-5 text-sm text-[#FECDD3] bg-[#121826] border border-[#F43F5E]/50 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <span className="flex-1 min-w-[220px] leading-relaxed">{authError.message}</span>
@@ -277,8 +279,10 @@ function AppShell() {
             inputMethod={inputMethod}
             onInputMethodChange={handleInputMethodChange}
             isSignedIn={Boolean(user)}
+            recipientName={profile?.displayName || user?.displayName || ''}
             onRequestSignIn={handleSignIn}
             onTestCompleted={handleTestCompleted}
+            onOpenCertificate={setActiveCertificate}
           />
         )}
 
@@ -299,10 +303,12 @@ function AppShell() {
             uiLang={uiLang}
             activeMode={mode}
             currentUid={user?.uid || null}
+            recipientName={profile?.displayName || user?.displayName || ''}
             personalSessions={personalSessions}
             loadingPersonal={loadingPersonal}
             onStartTest={() => setView('test')}
             onRequestSignIn={handleSignIn}
+            onOpenCertificate={setActiveCertificate}
           />
         )}
 
@@ -317,12 +323,20 @@ function AppShell() {
       </main>
 
       {/* Quiet minimal footer */}
-      <footer className="border-t border-[#1F2A3E] py-4 px-5 text-xs text-[#64748B]">
+      <footer className="no-print border-t border-[#1F2A3E] py-4 px-5 text-xs text-[#64748B]">
         <div className="max-w-[1160px] mx-auto flex flex-wrap items-center justify-between gap-2">
           <span>LipiType Studio · English, Bijoy 52 &amp; Bangla Unicode</span>
           <span>{!user ? t.auth.guestNote : ''}</span>
         </div>
       </footer>
+
+      {activeCertificate && (
+        <CertificateModal
+          data={activeCertificate}
+          defaultLang={uiLang}
+          onClose={() => setActiveCertificate(null)}
+        />
+      )}
     </div>
   );
 }

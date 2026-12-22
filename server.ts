@@ -147,12 +147,17 @@ async function runJsonInteraction(params: {
   timeoutMs: number;
   timeoutMessage: string;
 }): Promise<Record<string, unknown>> {
+  // gemini-3.5-flash-lite with minimal thinking completes Bangla & English JSON reliably in ~5-8s
+  // without the intermittent 25s+ stalls observed on gemini-helium.
+  const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash-lite'];
   let lastErr: unknown;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+
+  for (let attempt = 0; attempt < models.length; attempt += 1) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const interaction = await Promise.race([
         ai.interactions.create({
-          model: 'gemini-helium',
+          model: models[attempt],
           input: params.input,
           system_instruction: params.system_instruction,
           generation_config: {
@@ -165,9 +170,9 @@ async function runJsonInteraction(params: {
             schema: params.schema,
           },
         }),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error(params.timeoutMessage)), params.timeoutMs),
-        ),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error(params.timeoutMessage)), params.timeoutMs);
+        }),
       ]);
 
       const raw = extractJsonText(interaction.output_text);
@@ -177,10 +182,12 @@ async function runJsonInteraction(params: {
       return JSON.parse(raw) as Record<string, unknown>;
     } catch (err) {
       lastErr = err;
-      if (attempt === 0 && isRetryableError(err)) {
+      if (attempt < models.length - 1 && isRetryableError(err)) {
         continue;
       }
       throw err;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
   throw lastErr instanceof Error ? lastErr : new Error(params.timeoutMessage);

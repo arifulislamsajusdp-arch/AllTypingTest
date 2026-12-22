@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Award,
   CheckCircle2,
   Keyboard,
   Loader2,
@@ -30,6 +31,8 @@ import {
   normalizeKeyForBijoy,
 } from '../lib/inputHelpers.ts';
 import { postJson } from '../lib/api.ts';
+import { pickInstantPassage } from '../lib/passageBank.ts';
+import type { CertificatePayload } from './CertificateModal.tsx';
 import {
   copy,
   DIFFICULTY_LABELS,
@@ -65,110 +68,13 @@ interface TypingTestViewProps {
   inputMethod: InputMethod;
   onInputMethodChange: (method: InputMethod) => void;
   isSignedIn: boolean;
+  recipientName?: string;
   onRequestSignIn: () => void;
   onTestCompleted: (result: TestResult) => Promise<{ saved: boolean; isPersonalBest: boolean }>;
+  onOpenCertificate?: (payload: CertificatePayload) => void;
   pendingDrillText?: string | null;
   onClearPendingDrill?: () => void;
 }
-
-const STARTER_PASSAGES: Record<TypingMode, Record<Difficulty, PassageData>> = {
-  english: {
-    easy: {
-      title: 'Calm Morning Practice',
-      text: 'good morning and welcome to your typing practice. keep your fingers relaxed on the home row and type with a steady gentle pace. accuracy always comes before speed when learning a new rhythm. breathe evenly and let each word flow naturally across the screen.',
-      topicTag: 'starter-en-easy',
-      wordCount: 44,
-      passageHash: 'starter-en-easy',
-      mode: 'english',
-      difficulty: 'easy',
-      durationSec: 60,
-    },
-    medium: {
-      title: 'Building Daily Typing Rhythm',
-      text: 'Consistent practice turns hesitant keystrokes into effortless muscle memory. When you look steadily at the passage instead of glancing down at the keyboard, both your accuracy and confidence climb together. Start every morning with a calm minute of focused typing, keeping your wrists level and shoulders relaxed.',
-      topicTag: 'starter-en-medium',
-      wordCount: 47,
-      passageHash: 'starter-en-medium',
-      mode: 'english',
-      difficulty: 'medium',
-      durationSec: 60,
-    },
-    hard: {
-      title: 'Precision Benchmark (2026-Q4)',
-      text: 'Report #408 (ISO-9001): Total accuracy reached 97.4%, up from 91.2% in 2025! At 09:45 AM, the CEO confirmed $12,450.00 in Q4 upgrades — including: (a) low-latency switches; (b) ergonomic wrist-rests; and (c) UNESCO-certified bilingual guides.',
-      topicTag: 'starter-en-hard',
-      wordCount: 36,
-      passageHash: 'starter-en-hard',
-      mode: 'english',
-      difficulty: 'hard',
-      durationSec: 60,
-    },
-  },
-  bijoy52: {
-    easy: {
-      title: 'সহজ বাংলা অনুশীলন',
-      text: 'আমার সোনার বাংলা। সকালের রোদ আজ খুব মিষ্টি। আমরা প্রতিদিন মন দিয়ে বাংলা টাইপ শিখি। ধীরে ও নির্ভুলভাবে লিখলে গতি আপনা আপনি বাড়বে।',
-      topicTag: 'starter-bn-easy',
-      wordCount: 22,
-      passageHash: 'starter-bn-easy',
-      mode: 'bijoy52',
-      difficulty: 'easy',
-      durationSec: 60,
-    },
-    medium: {
-      title: 'নিয়মিত বাংলা টাইপিং অনুশীলন',
-      text: 'বিজয় ৫২ কিবোর্ডে দক্ষ হতে হলে প্রতিদিন অন্তত দশ মিনিট ধৈর্য ধরে অনুশীলন করা জরুরি। সঠিক আঙুল ব্যবহার করলে ও কিবোর্ডের দিকে না তাকালে দ্রুতই আপনার গতি এবং নির্ভুলতা উল্লেখযোগ্যভাবে বৃদ্ধি পাবে।',
-      topicTag: 'starter-bn-medium',
-      wordCount: 32,
-      passageHash: 'starter-bn-medium',
-      mode: 'bijoy52',
-      difficulty: 'medium',
-      durationSec: 60,
-    },
-    hard: {
-      title: 'উচ্চতর দক্ষতা যাচাই (২০২৬)',
-      text: 'প্রতিবেদন-২০২৬: দাপ্তরিক কাজে সঠিকতা ৯৮.৫% নিশ্চিত করা আবশ্যক। সকাল ১০:৩০ ঘটিকায় শিক্ষা, বিজ্ঞান ও প্রযুক্তির সমন্বিত অগ্রযাত্রা নিয়ে (কর্মক্ষেত্রে দায়িত্বশীলতা ও দক্ষতা) আলোচনা অনুষ্ঠিত হয়েছে; লক্ষ্যমাত্রা পূরণে সময়ানুবর্তিতা অপরিহার্য।',
-      topicTag: 'starter-bn-hard',
-      wordCount: 30,
-      passageHash: 'starter-bn-hard',
-      mode: 'bijoy52',
-      difficulty: 'hard',
-      durationSec: 60,
-    },
-  },
-  unicode: {
-    easy: {
-      title: 'সহজ ইউনিকোড অনুশীলন',
-      text: 'আমি বাংলা লিখি। আকাশ আজ নীল ও সুন্দর। প্রতিদিন একটু একটু অনুশীলন করলে হাত অনেক দ্রুত ও সহজ হয়ে যাবে।',
-      topicTag: 'starter-uc-easy',
-      wordCount: 20,
-      passageHash: 'starter-uc-easy',
-      mode: 'unicode',
-      difficulty: 'easy',
-      durationSec: 60,
-    },
-    medium: {
-      title: 'বাংলা ইউনিকোড গতির চর্চা',
-      text: 'বাংলা ইউনিকোড টাইপিং এখন শিক্ষা, অফিস ও অনলাইন লেখার অন্যতম গুরুত্বপূর্ণ দক্ষতা। নিয়মিত ফোনেটিক বা বিজয় পদ্ধতিতে চর্চা করলে বানান শুদ্ধ থাকে এবং মনের ভাব দ্রুত প্রকাশ করা সম্ভব হয়।',
-      topicTag: 'starter-uc-medium',
-      wordCount: 30,
-      passageHash: 'starter-uc-medium',
-      mode: 'unicode',
-      difficulty: 'medium',
-      durationSec: 60,
-    },
-    hard: {
-      title: 'বিশ্লেষণধর্মী ইউনিকোড পরীক্ষা (২০২৬)',
-      text: 'তথ্যসূত্র ২০২৬ (পর্ব-৪): জটিল যুক্তবর্ণ যেমন শিক্ষা, বিজ্ঞান, স্বাধীনতা, দায়িত্ব ও দক্ষতার সঠিক প্রয়োগ জরুরি। জরিপে দেখা গেছে ৯৬.২% ক্ষেত্রে নিয়মিত অনুশীলনই গতি ৫০+ শব্দ/মিনিটে পৌঁছে দেয়!',
-      topicTag: 'starter-uc-hard',
-      wordCount: 28,
-      passageHash: 'starter-uc-hard',
-      mode: 'unicode',
-      difficulty: 'hard',
-      durationSec: 60,
-    },
-  },
-};
 
 export const TypingTestView: React.FC<TypingTestViewProps> = ({
   uiLang,
@@ -178,16 +84,23 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
   inputMethod,
   onInputMethodChange,
   isSignedIn,
+  recipientName = '',
   onRequestSignIn,
   onTestCompleted,
+  onOpenCertificate,
 }) => {
   const t = copy(uiLang);
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [durationSec, setDurationSec] = useState<DurationSec>(60);
-  const [passage, setPassage] = useState<PassageData>(() => STARTER_PASSAGES[mode].medium);
+  const [passage, setPassage] = useState<PassageData>(() =>
+    pickInstantPassage(mode, 'medium', 60),
+  );
   const [loadingPassage, setLoadingPassage] = useState(false);
   const [passageError, setPassageError] = useState<string | null>(null);
-  const [recentTopics, setRecentTopics] = useState<string[]>([]);
+  const recentTopicsRef = useRef<string[]>([]);
+  const recentHashesRef = useRef<string[]>([]);
+  const prefetchQueueRef = useRef<Record<string, PassageData[]>>({});
+  const prefetchInFlightRef = useRef<Record<string, boolean>>({});
 
   // Typing runtime state
   const [typedText, setTypedText] = useState('');
@@ -234,76 +147,98 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
     startedAtRef.current = startedAt;
   }, [startedAt]);
 
-  const fetchFreshPassage = useCallback(
-    async (
-      targetMode: TypingMode,
-      targetDiff: Difficulty,
-      targetDur: DurationSec,
-      options?: { keepCurrentWhileLoading?: boolean },
-    ) => {
-      abortRef.current?.abort();
-      const controller = new AbortController();
-      abortRef.current = controller;
+  // Silently prefetch fresh AI passages in the background so "New Text" is always <1ms
+  const prefetchFreshPassage = useCallback(
+    (targetMode: TypingMode, targetDiff: Difficulty, targetDur: DurationSec) => {
+      const cacheKey = `${targetMode}|${targetDiff}|${targetDur}`;
+      const existing = prefetchQueueRef.current[cacheKey] || [];
+      if (existing.length >= 2 || prefetchInFlightRef.current[cacheKey]) return;
 
-      setLoadingPassage(true);
-      setPassageError(null);
-      if (!options?.keepCurrentWhileLoading) {
-        setPassage(STARTER_PASSAGES[targetMode][targetDiff]);
-        resetTypingState(targetDur);
-      }
-      try {
-        const response = await postJson<PassageData>(
-          '/api/passages/generate',
-          {
-            mode: targetMode,
-            difficulty: targetDiff,
-            durationSec: targetDur,
-            recentTopics,
-          },
-          {
-            signal: controller.signal,
-            uiLang,
-            fallbackError: t.test.passageError,
-          },
-        );
-        if (controller.signal.aborted) return;
-        if (!response.ok || !response.data) {
-          throw new Error(response.error || t.test.passageError);
-        }
-        const data = response.data;
-        // Swap seamlessly unless the user already started typing on the starter passage
-        if (!options?.keepCurrentWhileLoading || startedAtRef.current === null) {
-          setPassage(data);
-          if (!options?.keepCurrentWhileLoading) {
-            resetTypingState(targetDur);
-          }
-        }
-        setRecentTopics((prev) => [data.topicTag, ...prev.filter((x) => x !== data.topicTag)].slice(0, 14));
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-        const msg = err instanceof Error ? err.message : t.test.passageError;
-        setPassageError(msg);
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoadingPassage(false);
-        }
-      }
+      prefetchInFlightRef.current[cacheKey] = true;
+      postJson<PassageData>(
+        '/api/passages/generate',
+        {
+          mode: targetMode,
+          difficulty: targetDiff,
+          durationSec: targetDur,
+          recentTopics: recentTopicsRef.current,
+        },
+        { uiLang },
+      )
+        .then((response) => {
+          if (!response.ok || !response.data) return;
+          const data = response.data;
+          if (recentHashesRef.current.includes(data.passageHash)) return;
+          prefetchQueueRef.current[cacheKey] = [
+            ...(prefetchQueueRef.current[cacheKey] || []),
+            data,
+          ].slice(0, 3);
+          recentTopicsRef.current = [
+            data.topicTag,
+            ...recentTopicsRef.current.filter((x) => x !== data.topicTag),
+          ].slice(0, 14);
+        })
+        .catch(() => {
+          // Silent background prefetch failure — instant local bank keeps New Text zero-latency
+        })
+        .finally(() => {
+          prefetchInFlightRef.current[cacheKey] = false;
+        });
     },
-    [recentTopics, resetTypingState, t.test.passageError, uiLang],
+    [uiLang],
   );
 
-  // Initial load & reload on mode / difficulty / duration change
+  // Instant zero-latency passage switch (pops prefetched AI passage or unseen local bank entry)
+  const fetchFreshPassage = useCallback(
+    (targetMode: TypingMode, targetDiff: Difficulty, targetDur: DurationSec) => {
+      abortRef.current?.abort();
+      setLoadingPassage(false);
+      setPassageError(null);
+
+      const cacheKey = `${targetMode}|${targetDiff}|${targetDur}`;
+      const queue = prefetchQueueRef.current[cacheKey];
+      let nextPassage: PassageData;
+
+      if (queue && queue.length > 0) {
+        nextPassage = queue.shift()!;
+        prefetchQueueRef.current[cacheKey] = queue;
+      } else {
+        nextPassage = pickInstantPassage(
+          targetMode,
+          targetDiff,
+          targetDur,
+          recentHashesRef.current,
+        );
+      }
+
+      recentHashesRef.current = [
+        nextPassage.passageHash,
+        ...recentHashesRef.current.filter((h) => h !== nextPassage.passageHash),
+      ].slice(0, 20);
+      recentTopicsRef.current = [
+        nextPassage.topicTag,
+        ...recentTopicsRef.current.filter((x) => x !== nextPassage.topicTag),
+      ].slice(0, 14);
+
+      setPassage(nextPassage);
+      resetTypingState(targetDur);
+      requestAnimationFrame(() => inputRef.current?.focus());
+
+      // Top up background queue silently for the next click
+      prefetchFreshPassage(targetMode, targetDiff, targetDur);
+    },
+    [prefetchFreshPassage, resetTypingState],
+  );
+
+  // Initial load & instant reload on mode / difficulty / duration change
   const lastConfigRef = useRef<string>('');
   useEffect(() => {
     const key = `${mode}|${difficulty}|${durationSec}`;
     if (lastConfigRef.current === key) return;
     lastConfigRef.current = key;
     if (mode === 'bijoy52') setShowKeyboard(true);
-    setPassage(STARTER_PASSAGES[mode][difficulty]);
-    resetTypingState(durationSec);
-    requestAnimationFrame(() => inputRef.current?.focus());
-    fetchFreshPassage(mode, difficulty, durationSec, { keepCurrentWhileLoading: true });
-  }, [mode, difficulty, durationSec, fetchFreshPassage, resetTypingState]);
+    fetchFreshPassage(mode, difficulty, durationSec);
+  }, [mode, difficulty, durationSec, fetchFreshPassage]);
 
   useEffect(() => {
     return () => {
@@ -796,10 +731,9 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
           <button
             type="button"
             onClick={() => fetchFreshPassage(mode, difficulty, durationSec)}
-            disabled={loadingPassage}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#F59E0B] text-[#0B0F17] hover:bg-[#FBBF24] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#F59E0B] text-[#0B0F17] hover:bg-[#FBBF24] transition-colors whitespace-nowrap shrink-0"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loadingPassage ? 'animate-spin' : ''}`} />
+            <RefreshCw className="w-3.5 h-3.5" />
             {t.toolbar.newPassage}
           </button>
         </div>
@@ -1091,6 +1025,29 @@ export const TypingTestView: React.FC<TypingTestViewProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-3 shrink-0">
+              {onOpenCertificate && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenCertificate({
+                      recipientName,
+                      mode: result.mode,
+                      difficulty: result.difficulty,
+                      durationSec: result.durationSec,
+                      wpm: result.wpm,
+                      rawWpm: result.rawWpm,
+                      accuracy: result.accuracy,
+                      correctChars: result.correctChars,
+                      errorChars: result.errorChars,
+                      issuedAtMs: Date.now(),
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg border border-[#F59E0B]/60 text-[#FDE68A] hover:bg-[#F59E0B]/15 transition-colors whitespace-nowrap"
+                >
+                  <Award className="w-3.5 h-3.5" />
+                  {t.result.viewCertificate}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {

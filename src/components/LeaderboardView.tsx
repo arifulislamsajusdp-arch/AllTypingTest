@@ -10,6 +10,7 @@ import {
 } from 'recharts';
 import { fetchLeaderboard } from '../lib/firebase.ts';
 import { copy, DIFFICULTY_LABELS, MODE_LABELS, toBnDigits } from '../lib/i18n.ts';
+import type { CertificatePayload } from './CertificateModal.tsx';
 import type {
   Difficulty,
   LeaderboardEntry,
@@ -26,20 +27,24 @@ interface LeaderboardViewProps {
   uiLang: UiLang;
   activeMode: TypingMode;
   currentUid: string | null;
+  recipientName?: string;
   personalSessions: SessionRecord[];
   loadingPersonal: boolean;
   onStartTest: () => void;
   onRequestSignIn: () => void;
+  onOpenCertificate?: (payload: CertificatePayload) => void;
 }
 
 export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   uiLang,
   activeMode,
   currentUid,
+  recipientName = '',
   personalSessions,
   loadingPersonal,
   onStartTest,
   onRequestSignIn,
+  onOpenCertificate,
 }) => {
   const t = copy(uiLang);
   const [subTab, setSubTab] = useState<'global' | 'personal'>('global');
@@ -392,6 +397,11 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                         <th className="py-2.5 px-4 text-right font-medium">{t.leaderboard.wpm}</th>
                         <th className="py-2.5 px-4 text-right font-medium">{t.leaderboard.accuracy}</th>
                         <th className="py-2.5 px-4 text-right font-medium">{t.leaderboard.date}</th>
+                        {onOpenCertificate && (
+                          <th className="py-2.5 px-4 text-right font-medium">
+                            {uiLang === 'bn' ? 'সনদ' : 'Cert'}
+                          </th>
+                        )}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#1F2A3E]">
@@ -411,6 +421,31 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                           <td className="py-2.5 px-4 text-right text-xs text-[#94A3B8] tabular-nums whitespace-nowrap">
                             {formatDate(s.createdAtMs)}
                           </td>
+                          {onOpenCertificate && (
+                            <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onOpenCertificate({
+                                    recipientName,
+                                    mode: s.mode,
+                                    difficulty: s.difficulty,
+                                    durationSec: s.durationSec,
+                                    wpm: s.wpm,
+                                    rawWpm: s.rawWpm,
+                                    accuracy: s.accuracy,
+                                    correctChars: s.correctChars,
+                                    errorChars: s.errorChars,
+                                    issuedAtMs: s.createdAtMs,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 text-xs font-medium text-[#F59E0B] hover:text-[#FBBF24] transition-colors"
+                              >
+                                <Award className="w-3.5 h-3.5" />
+                                <span>{uiLang === 'bn' ? 'প্রিন্ট' : 'Print'}</span>
+                              </button>
+                            </td>
+                          )}
                         </tr>
                       ))}
                     </tbody>
