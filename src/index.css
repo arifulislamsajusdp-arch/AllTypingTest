@@ -241,6 +241,30 @@
   }
 }
 
+@keyframes bomb-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-5px, 2px, 0); }
+  40% { transform: translate3d(5px, -3px, 0); }
+  60% { transform: translate3d(-4px, -2px, 0); }
+  80% { transform: translate3d(3px, 2px, 0); }
+}
+
+@keyframes shockwave-ring {
+  0% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(0.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(3.4);
+  }
+}
+
+@keyframes danger-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.95; }
+}
+
 .caret-blink {
   animation: caret-pulse 1.05s ease-in-out infinite;
 }
@@ -258,7 +282,19 @@
 }
 
 .animate-word-burst {
-  animation: word-burst 380ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: word-burst 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-bomb-shake {
+  animation: bomb-shake 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-shockwave {
+  animation: shockwave-ring 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-danger-pulse {
+  animation: danger-pulse 900ms ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -266,7 +302,10 @@
   .animate-view-enter,
   .animate-pop-in,
   .animate-combo-bump,
-  .animate-word-burst {
+  .animate-word-burst,
+  .animate-bomb-shake,
+  .animate-shockwave,
+  .animate-danger-pulse {
     animation: none !important;
   }
 

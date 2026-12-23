@@ -178,3 +178,85 @@ export function playChime(profile: SoundProfile, kind: 'word' | 'complete' | 'ga
   playNote(783.99, 0.18, 0.22, 0.06);
   playNote(1046.5, 0.29, 0.34, 0.065);
 }
+
+export function playGameFx(
+  profile: SoundProfile,
+  kind: 'combo' | 'bomb' | 'gold' | 'freeze' | 'boss',
+  combo = 1,
+): void {
+  if (profile === 'off') return;
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+
+  const tone = (freq: number, offset: number, dur: number, type: OscillatorType = 'sine', vol = 0.055) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now + offset);
+    gain.gain.setValueAtTime(vol, now + offset);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + offset);
+    osc.stop(now + offset + dur + 0.01);
+  };
+
+  if (kind === 'combo') {
+    const semitones = Math.min(12, Math.max(0, combo - 1));
+    const base = 520 * Math.pow(2, semitones / 12);
+    tone(base, 0, 0.075, 'triangle', 0.045);
+    tone(base * 1.25, 0.04, 0.11, 'sine', 0.045);
+    return;
+  }
+
+  if (kind === 'bomb') {
+    // Low punch + filtered noise boom
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(36, now + 0.32);
+    g.gain.setValueAtTime(0.11, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.36);
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = getNoiseBuffer(ctx);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(900, now);
+    lp.frequency.exponentialRampToValueAtTime(180, now + 0.25);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.16, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    noise.connect(lp);
+    lp.connect(nGain);
+    nGain.connect(ctx.destination);
+    noise.start(now);
+    return;
+  }
+
+  if (kind === 'gold') {
+    tone(783.99, 0, 0.09, 'triangle', 0.055);
+    tone(1046.5, 0.06, 0.11, 'triangle', 0.055);
+    tone(1318.5, 0.12, 0.18, 'sine', 0.06);
+    return;
+  }
+
+  if (kind === 'freeze') {
+    tone(1180, 0, 0.12, 'sine', 0.04);
+    tone(940, 0.05, 0.14, 'sine', 0.04);
+    tone(1420, 0.1, 0.22, 'sine', 0.035);
+    return;
+  }
+
+  // Boss clear fanfare
+  tone(440, 0, 0.11, 'triangle', 0.06);
+  tone(554.37, 0.08, 0.11, 'triangle', 0.06);
+  tone(659.25, 0.16, 0.14, 'triangle', 0.065);
+  tone(880, 0.25, 0.34, 'sine', 0.075);
+}
